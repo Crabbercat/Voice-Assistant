@@ -1,3 +1,4 @@
 -r base.txt
-RPi.GPIO>=0.7.1
-
+gpiozero==2.0.1.post3
+RPi.GPIO==0.7.1
+dht-pi==0.1.3

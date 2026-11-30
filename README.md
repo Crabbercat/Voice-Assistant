@@ -1,5 +1,148 @@
 # VietHome-AI
 
+## Smart Voice Assistant - Vietnamese AI
+
+VietHome-AI supports offline Vietnamese voice control
+on Raspberry Pi using:
+
+- Vosk Small Vietnamese 0.4
+- Zipformer Vietnamese 30M INT8
+- Multilingual MiniLM L12 V2 INT8 ARM64
+- Hybrid STT and Decision Fusion
+- Semantic NLU and Context Management
+- Multithreaded audio processing
+- Automatic device execution
+- FastAPI integration
+- Flutter smart home application
+
+### System requirements
+
+- Raspberry Pi 4 Model B
+- Raspberry Pi OS 64-bit (Bookworm)
+- Python 3.11
+- USB microphone
+- Internet connection for initial model setup
+
+### Installation
+
+```bash
+git clone https://github.com/Crabbercat/Voice-Assistant.git
+cd Voice-Assistant
+
+sudo apt update
+
+sudo apt install -y     python3     python3-venv     python3-pip     python3-dev     build-essential     libportaudio2     portaudio19-dev     curl     unzip
+
+python3 -m venv .venv
+
+source .venv/bin/activate
+
+python -m pip install     -r backend/requirements/smart_voice.txt
+
+python -m pip install     -r backend/requirements/raspberry-pi.txt
+
+bash tools/setup_smart_models.sh
+```
+
+### Configuration
+
+```bash
+cp -n backend/.env.example backend/.env
+nano backend/.env
+```
+
+```dotenv
+SMART_VOICE_ENABLED=true
+SMART_VOICE_AUTO_START=true
+SMART_VOICE_MIC_DEVICE=1
+SMART_VOICE_MIC_GAIN=4.0
+SMART_VOICE_SPEECH_THRESHOLD=0.0225
+SMART_VOICE_SESSION_TIMEOUT=60.0
+SMART_VOICE_CONTEXT_TIMEOUT=30.0
+VOICE_AUTO_START=false
+VOICE_RESPONSE_ENABLED=false
+MOCK_HARDWARE=true
+```
+
+List available audio devices:
+
+```bash
+python -m sounddevice
+```
+
+Update SMART_VOICE_MIC_DEVICE to match the USB microphone.
+
+Keep MOCK_HARDWARE=true for initial testing.
+
+Enable real hardware only after verifying the wiring,
+power supply and GPIO configuration.
+
+### Start the backend
+
+```bash
+uvicorn app.main:app --app-dir backend     --host 0.0.0.0 --port 8000
+```
+
+Use a single Uvicorn worker without --reload.
+
+The smart voice process starts automatically with FastAPI.
+
+### Smart Voice API
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/smart-voice/status | Assistant process status |
+| POST | /api/smart-voice/start | Start assistant |
+| POST | /api/smart-voice/stop | Stop assistant |
+
+### Vietnamese voice examples
+
+| Command | Action |
+|---------|--------|
+| Tro ly oi | Activate listening |
+| Troi nong qua | Turn on fan |
+| Quat cap ba | Set fan level 3 |
+| Giam xuong mot chut | Decrease fan speed |
+| Troi toi qua | Turn on living room light |
+| Bat den phong ngu | Turn on bedroom light |
+| Mo cua | Open prototype servo door |
+| Dong cua | Close prototype servo door |
+| Nhiet do bao nhieu | Read temperature |
+| Do am bao nhieu | Read humidity |
+| Tro ly nghi di | Return to standby |
+
+Speak the commands naturally in Vietnamese with tones.
+
+### Model sources
+
+- https://alphacephei.com/vosk/models
+- https://github.com/k2-fsa/sherpa-onnx
+- https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+Models are downloaded locally and excluded from Git.
+
+Hotwords are stored in:
+
+`hardware/configs/smart_voice_hotwords.txt`
+
+### Current limitations
+
+- Voice recognition is not user authentication.
+- Automatic door control is intended for a supervised prototype.
+- Use only on a trusted local network.
+- Do not expose the backend directly to the public Internet.
+- Smart Voice history, statistics and Vietnamese TTS
+  are planned improvements.
+- The legacy voice APIs remain available separately.
+
+---
+
+## Legacy setup and documentation
+
+The following sections describe the original backend,
+Flutter client and legacy voice engine.
+
+
 Khung dự án nhà thông minh điều khiển bằng giọng nói, hướng tới triển khai trên Raspberry Pi.
 
 ## Cấu trúc

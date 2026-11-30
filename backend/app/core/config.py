@@ -29,6 +29,20 @@ class Settings(BaseSettings):
     VOICE_AUTO_START: bool = False
     SMART_VOICE_ENABLED: bool = False
     SMART_VOICE_AUTO_START: bool = False
+    SMART_VOICE_MIC_DEVICE: int = Field(default=1, ge=0)
+    SMART_VOICE_SAMPLE_RATE: int = Field(default=16000, ge=16000, le=16000)
+    SMART_VOICE_MIC_GAIN: float = Field(default=4.0, gt=0)
+    SMART_VOICE_BLOCK_SECONDS: float = Field(default=0.25, gt=0, le=1)
+    SMART_VOICE_SPEECH_THRESHOLD: float = Field(default=0.0225, gt=0, le=1)
+    SMART_VOICE_SILENCE_SECONDS: float = Field(default=0.75, gt=0)
+    SMART_VOICE_SESSION_TIMEOUT: float = Field(default=60.0, gt=0)
+    SMART_VOICE_CONTEXT_TIMEOUT: float = Field(default=30.0, gt=0)
+    SMART_VOICE_MAX_COMMAND_SECONDS: float = Field(default=10.0, gt=0)
+    SMART_VOICE_VOSK_CONFIDENCE: float = Field(default=0.85, ge=0, le=1)
+    SMART_VOICE_HOTWORDS_SCORE: float = Field(default=1.5, ge=0)
+    SMART_VOICE_MAX_PENDING: int = Field(default=3, ge=1)
+    SMART_VOICE_MAX_JOB_AGE: float = Field(default=6.0, gt=0)
+    SMART_VOICE_API_URL: str = ""
     VOICE_AUTO_EXECUTE: bool = False
     VOICE_HISTORY_LIMIT: int = Field(default=50, ge=1, le=500)
     VOICE_RESPONSE_ENABLED: bool = True

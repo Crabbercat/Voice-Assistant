@@ -16,7 +16,6 @@ build/
 node_modules/
 .DS_Store
 
-cat >> .gitignore <<'EOF'
 
 # AI models
 /models/
@@ -41,4 +40,3 @@ __pycache__/
 
 # Audio test data
 /test_audio_samples/
-EOF

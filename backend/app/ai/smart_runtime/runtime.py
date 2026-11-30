@@ -1,3 +1,4 @@
+from app.core.config import settings
 from .auto_action_manager import AutoAssistant, DIRECT_INTENTS
 import json
 import time
@@ -18,16 +19,16 @@ from .semantic_nlu_v2 import SemanticNLUV2
 
 SetLogLevel(-1)
 
-MIC_DEVICE = 1
-TARGET_RATE = 16000
-BLOCK_SECONDS = 0.25
-MIC_GAIN = 4.0
+MIC_DEVICE = settings.SMART_VOICE_MIC_DEVICE
+TARGET_RATE = settings.SMART_VOICE_SAMPLE_RATE
+BLOCK_SECONDS = settings.SMART_VOICE_BLOCK_SECONDS
+MIC_GAIN = settings.SMART_VOICE_MIC_GAIN
 MAX_QUEUE = 16
 
-SESSION_TIMEOUT = 60.0
-SPEECH_THRESHOLD = 0.0225
-SILENCE_SECONDS = 0.75
-MAX_COMMAND_SECONDS = 10.0
+SESSION_TIMEOUT = settings.SMART_VOICE_SESSION_TIMEOUT
+SPEECH_THRESHOLD = settings.SMART_VOICE_SPEECH_THRESHOLD
+SILENCE_SECONDS = settings.SMART_VOICE_SILENCE_SECONDS
+MAX_COMMAND_SECONDS = settings.SMART_VOICE_MAX_COMMAND_SECONDS
 
 MIN_SPEECH_BLOCKS = 2
 SILENCE_BLOCKS = math.ceil(
@@ -120,8 +121,8 @@ zipformer = sherpa_onnx.OfflineRecognizer.from_transducer(
     max_active_paths=4,
     modeling_unit="bpe",
     bpe_vocab=str(MODEL_DIR / "bpe.vocab"),
-    hotwords_file=str(MODEL_DIR / "hotwords.txt"),
-    hotwords_score=1.5,
+    hotwords_file="hardware/configs/smart_voice_hotwords.txt",
+    hotwords_score=settings.SMART_VOICE_HOTWORDS_SCORE,
     provider="cpu",
     debug=False
 )
@@ -196,7 +197,7 @@ NEGATIVE_COMMANDS = {
     "không được tắt đèn"
 }
 
-VOSK_CONFIDENCE = 0.85
+VOSK_CONFIDENCE = settings.SMART_VOICE_VOSK_CONFIDENCE
 
 command_grammar = (
     [
@@ -447,8 +448,8 @@ def transcribe(audio):
 
 
 
-MAX_PENDING = 3
-MAX_JOB_AGE = 6.0
+MAX_PENDING = settings.SMART_VOICE_MAX_PENDING
+MAX_JOB_AGE = settings.SMART_VOICE_MAX_JOB_AGE
 
 jobs = queue.Queue(maxsize=MAX_PENDING)
 

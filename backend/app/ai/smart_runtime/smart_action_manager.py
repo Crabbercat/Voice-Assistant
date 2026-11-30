@@ -1,11 +1,12 @@
+from app.core.config import settings
 import json
 import re
 import time
 
 from urllib.request import Request, urlopen
 
-BASE_URL = "http://127.0.0.1:8000"
-CONTEXT_TIMEOUT = 30.0
+BASE_URL = (settings.SMART_VOICE_API_URL or f"http://127.0.0.1:{settings.PORT}").rstrip("/")
+CONTEXT_TIMEOUT = settings.SMART_VOICE_CONTEXT_TIMEOUT
 
 
 class ContextManager:
