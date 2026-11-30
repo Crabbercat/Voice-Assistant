@@ -16,3 +16,29 @@ build/
 node_modules/
 .DS_Store
 
+cat >> .gitignore <<'EOF'
+
+# AI models
+/models/
+
+# Python environment
+/.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment configuration
+/.env
+/backend/.env
+/backend/.env.before_smart
+
+# Backup files
+*.bak
+*.bak.py
+*.before_smart.py
+*.before_hotwords.py
+
+# Audio test data
+/test_audio_samples/
+EOF

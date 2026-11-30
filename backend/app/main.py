@@ -9,6 +9,8 @@ from app.api.routes import router
 from app.api.voice_routes import router as voice_router
 from app.api.voice_response_routes import router as voice_response_router
 from app.core.config import settings
+from app.services.smart_voice_service import smart_voice_service
+from app.api.smart_voice_routes import router as smart_voice_router
 from app.services.voice_service import (
     VoiceServiceUnavailableError,
     voice_service,
@@ -22,7 +24,18 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("Starting %s", settings.APP_NAME)
-    if settings.VOICE_AUTO_START and settings.VOICE_ENABLED:
+    if settings.SMART_VOICE_ENABLED:
+        if settings.SMART_VOICE_AUTO_START:
+            try:
+                await asyncio.to_thread(
+                    smart_voice_service.start
+                )
+            except Exception:
+                logger.exception(
+                    "Smart voice auto-start failed"
+                )
+
+    elif settings.VOICE_AUTO_START and settings.VOICE_ENABLED:
         try:
             await asyncio.to_thread(voice_service.start)
         except VoiceServiceUnavailableError:
@@ -34,6 +47,15 @@ async def lifespan(_: FastAPI):
         yield
     finally:
         try:
+            await asyncio.to_thread(
+                smart_voice_service.stop
+            )
+        except Exception:
+            logger.exception(
+                "Smart voice did not stop cleanly"
+            )
+
+        try:
             await asyncio.to_thread(voice_service.stop)
         except VoiceServiceUnavailableError:
             logger.exception("Voice listener did not stop cleanly")
@@ -43,7 +65,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description="AI-powered English voice-controlled smart home",
+    description="AI-powered Vietnamese smart home",
     lifespan=lifespan,
 )
 app.include_router(fan_router)
@@ -76,3 +98,5 @@ app.include_router(router)
 app.include_router(voice_router)
 app.include_router(voice_response_router)
 
+
+app.include_router(smart_voice_router)

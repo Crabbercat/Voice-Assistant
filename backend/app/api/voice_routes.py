@@ -1,3 +1,4 @@
+from app.core.config import settings
 import asyncio
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -33,6 +34,12 @@ async def get_voice_status() -> dict[str, object]:
 
 @router.post("/start")
 async def start_voice_listener() -> dict[str, object]:
+    if settings.SMART_VOICE_ENABLED:
+        raise HTTPException(
+            status_code=409,
+            detail="Use /api/smart-voice/start"
+        )
+
     try:
         return await asyncio.to_thread(voice_service.start)
     except VoiceServiceDisabledError as error:

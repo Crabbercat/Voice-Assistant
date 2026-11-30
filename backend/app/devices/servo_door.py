@@ -1,57 +1,49 @@
 
 import logging
 
+from gpiozero import AngularServo
+
 from app.devices.base import BaseDevice
 
 logger = logging.getLogger(__name__)
 
-# Cau hinh servo
 SERVO_PIN = 27
-DOOR_OPEN_ANGLE = 140
+DOOR_OPEN_ANGLE = 100
 DOOR_CLOSE_ANGLE = 0
 
 
 class ServoDoor(BaseDevice):
     def __init__(
         self,
-        device_id: str = "door",
-        name: str = "Cửa",
-        room: str = "Phòng khách",
-    ) -> None:
+        device_id="door",
+        name="Cửa",
+        room="Phòng khách",
+    ):
         super().__init__(device_id, name, room)
-
-        # Chi import khi chay phan cung that tren Pi
-        from gpiozero import AngularServo
 
         self._servo = AngularServo(
             SERVO_PIN,
             min_angle=0,
             max_angle=180,
-            min_pulse_width=0.0009,
-            max_pulse_width=0.0021,
+            min_pulse_width=0.0008,
+            max_pulse_width=0.0022,
+            frame_width=0.02,
             initial_angle=None,
         )
 
-        # Trang thai ban dau cua app
-        # Chua co cam bien xac nhan vi tri cua
         self.is_on = False
 
-        logger.info(
-            "Da khoi tao servo cua tai GPIO%d",
-            SERVO_PIN,
-        )
+        logger.info("Servo initialized on GPIO%d", SERVO_PIN)
 
-    def turn_on(self) -> None:
-        # Mo cua
+    def turn_on(self):
         self._servo.angle = DOOR_OPEN_ANGLE
         self.is_on = True
-        logger.info("GUI LENH MO CUA - 90 DO")
+        logger.info("Door opened: %d degrees", DOOR_OPEN_ANGLE)
 
-    def turn_off(self) -> None:
-        # Dong cua
+    def turn_off(self):
         self._servo.angle = DOOR_CLOSE_ANGLE
         self.is_on = False
-        logger.info("GUI LENH DONG CUA - 0 DO")
+        logger.info("Door closed: %d degrees", DOOR_CLOSE_ANGLE)
 
-    def close(self) -> None:
+    def close(self):
         self._servo.close()

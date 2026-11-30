@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     COMMAND_MAX_DURATION: float = Field(default=15.0, gt=0, le=120)
     VOICE_ENABLED: bool = False
     VOICE_AUTO_START: bool = False
+    SMART_VOICE_ENABLED: bool = False
+    SMART_VOICE_AUTO_START: bool = False
     VOICE_AUTO_EXECUTE: bool = False
     VOICE_HISTORY_LIMIT: int = Field(default=50, ge=1, le=500)
     VOICE_RESPONSE_ENABLED: bool = True
