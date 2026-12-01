@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     SMART_VOICE_MAX_COMMAND_SECONDS: float = Field(default=10.0, gt=0)
     SMART_VOICE_VOSK_CONFIDENCE: float = Field(default=0.85, ge=0, le=1)
     SMART_VOICE_HOTWORDS_SCORE: float = Field(default=1.5, ge=0)
+    SMART_VOICE_BEAM_PATHS: int = Field(default=4, ge=1, le=32)
+
+    SMART_VOICE_ZIPFORMER_GAIN: float = Field(default=1.0, gt=0, le=10)
+    SMART_VOICE_VOSK_GAIN: float = Field(default=2.0, gt=0, le=10)
+    SMART_VOICE_FALLBACK_CONFIDENCE: float = Field(default=0.90, ge=0, le=1)
+    SMART_VOICE_FUSION_MODE: Literal["wide", "strict"] = "strict"
+    SMART_VOICE_DRY_RUN: bool = True
     SMART_VOICE_MAX_PENDING: int = Field(default=3, ge=1)
     SMART_VOICE_MAX_JOB_AGE: float = Field(default=6.0, gt=0)
     SMART_VOICE_API_URL: str = ""

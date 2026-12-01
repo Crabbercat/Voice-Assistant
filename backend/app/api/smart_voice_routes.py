@@ -1,6 +1,11 @@
 import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+
+from app.services.smart_voice_history import (
+    get_history,
+    get_statistics
+)
 
 from app.core.config import settings
 from app.services.smart_voice_service import smart_voice_service
@@ -50,3 +55,25 @@ async def stop_assistant():
             status_code=503,
             detail=str(error)
         ) from error
+
+
+@router.get("/history")
+async def history(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0)
+):
+    return await asyncio.to_thread(
+        get_history,
+        limit,
+        offset
+    )
+
+
+@router.get("/statistics")
+async def statistics(
+    days: int = Query(default=7, ge=1, le=365)
+):
+    return await asyncio.to_thread(
+        get_statistics,
+        days
+    )

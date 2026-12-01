@@ -1,4 +1,12 @@
 from app.core.config import settings
+from .clarification_manager import ClarificationManager
+
+clarification = ClarificationManager()
+from app.services.smart_voice_history import (
+    record_event,
+    classify_result,
+    utc_now
+)
 from .auto_action_manager import AutoAssistant, DIRECT_INTENTS
 import json
 import time
@@ -23,6 +31,13 @@ MIC_DEVICE = settings.SMART_VOICE_MIC_DEVICE
 TARGET_RATE = settings.SMART_VOICE_SAMPLE_RATE
 BLOCK_SECONDS = settings.SMART_VOICE_BLOCK_SECONDS
 MIC_GAIN = settings.SMART_VOICE_MIC_GAIN
+ZIPFORMER_GAIN = settings.SMART_VOICE_ZIPFORMER_GAIN
+VOSK_GAIN = settings.SMART_VOICE_VOSK_GAIN
+FUSION_MODE = settings.SMART_VOICE_FUSION_MODE
+DRY_RUN = settings.SMART_VOICE_DRY_RUN
+
+if FUSION_MODE == "wide" and not DRY_RUN:
+    raise RuntimeError("Wide fusion requires dry-run testing")
 MAX_QUEUE = 16
 
 SESSION_TIMEOUT = settings.SMART_VOICE_SESSION_TIMEOUT
@@ -118,7 +133,7 @@ zipformer = sherpa_onnx.OfflineRecognizer.from_transducer(
     sample_rate=16000,
     feature_dim=80,
     decoding_method="modified_beam_search",
-    max_active_paths=4,
+    max_active_paths=settings.SMART_VOICE_BEAM_PATHS,
     modeling_unit="bpe",
     bpe_vocab=str(MODEL_DIR / "bpe.vocab"),
     hotwords_file="hardware/configs/smart_voice_hotwords.txt",
@@ -132,6 +147,7 @@ print("Loading Semantic NLU...")
 nlu = SemanticNLUV2()
 
 assistant = AutoAssistant(nlu)
+assistant.actions.execute = not DRY_RUN
 
 state = "STANDBY"
 last_activity = 0.0
@@ -162,12 +178,6 @@ def preprocess(data):
         sos,
         audio,
         zi=filter_state
-    )
-
-    audio = np.clip(
-        audio * MIC_GAIN,
-        -1.0,
-        1.0
     )
 
     return audio.astype(np.float32)
@@ -209,8 +219,23 @@ command_grammar = (
         and text not in {"mở cửa", "đóng cửa"}
     ]
     + sorted(NEGATIVE_COMMANDS)
+    + [
+        "trời nóng quá",
+        "trời lạnh quá",
+        "dừng quạt"
+    ]
     + ["[unk]"]
 )
+
+
+command_grammar = list(dict.fromkeys(
+    command_grammar + [
+        "xác nhận",
+        "hủy lệnh",
+        "không xác nhận",
+        "không đồng ý"
+    ]
+))
 
 
 def decode_vosk(audio):
@@ -287,7 +312,12 @@ def reject_stt(reason):
     return ""
 
 
-def transcribe(audio):
+def transcribe(audio, metrics, sid, queued_at):
+    def reject(reason):
+        metrics["fusion_method"] = "REJECTED"
+        metrics["reason"] = reason
+        return reject_stt(reason)
+
     audio = np.ascontiguousarray(
         audio,
         dtype=np.float32
@@ -304,15 +334,30 @@ def transcribe(audio):
 
     start = time.perf_counter()
 
-    zip_text = decode_zipformer(audio)
+    zip_audio = np.clip(
+        audio * ZIPFORMER_GAIN, -1.0, 1.0
+    ).astype(np.float32)
+
+    zip_text = decode_zipformer(zip_audio)
 
     zip_time = time.perf_counter() - start
+    metrics["zipformer_text"] = zip_text
+    metrics["zipformer_ms"] = round(zip_time * 1000, 2)
+
 
     start = time.perf_counter()
 
-    vosk_text, confidence = decode_vosk(audio)
+    vosk_audio = np.clip(
+        audio * VOSK_GAIN, -1.0, 1.0
+    ).astype(np.float32)
+
+    vosk_text, confidence = decode_vosk(vosk_audio)
 
     vosk_time = time.perf_counter() - start
+    metrics["vosk_text"] = vosk_text
+    metrics["vosk_ms"] = round(vosk_time * 1000, 2)
+    metrics["vosk_confidence"] = float(confidence)
+
 
     print("-" * 40)
     print("Zipformer:", zip_text)
@@ -324,128 +369,28 @@ def transcribe(audio):
         zip_time + vosk_time, 3
     ), "s")
 
-    if not zip_text:
-        return reject_stt("Empty Zipformer result")
-
-    if "cửa" in zip_text.split():
-        if zip_text not in {"mở cửa", "đóng cửa"}:
-            return reject_stt("Unclear door command")
-
-    negative_words = [
-        "đừng",
-        "không được",
-        "chớ",
-        "không bật",
-        "không tắt",
-        "không muốn bật",
-        "không muốn tắt"
-    ]
-
-    if any(x in zip_text for x in negative_words):
-        return reject_stt("Negative Zipformer request")
-
-    if any(x in vosk_text for x in negative_words):
-        if vosk_text in NEGATIVE_COMMANDS:
-            return reject_stt("Negative Vosk request")
-
-        semantic = nlu.predict(zip_text)
-
-        if (
-            semantic["accepted"]
-            and not zip_text.startswith(
-                ("bật ", "tắt ", "mở ", "đóng ",
-                 "tăng ", "giảm ")
-            )
-        ):
-            print("Fusion: Ignoring incomplete Vosk phrase")
-        else:
-            return reject_stt("Ambiguous negative request")
-
-    if vosk_text in NEGATIVE_COMMANDS:
-        return reject_stt("Possible negative request")
-
-    vosk_intent = DIRECT_COMMANDS.get(vosk_text)
-    zip_intent = DIRECT_COMMANDS.get(zip_text)
-
-    vosk_valid = (
-        vosk_intent is not None
-        and confidence >= VOSK_CONFIDENCE
+    final_text, method, reason = clarification.decide(
+        session_id=sid,
+        queued_at=queued_at,
+        zip_text=zip_text,
+        vosk_text=vosk_text,
+        confidence=confidence,
+        direct=DIRECT_COMMANDS,
+        predict=nlu.predict,
+        resolve_context=assistant.context.resolve,
+        mode=FUSION_MODE,
+        conflict_threshold=VOSK_CONFIDENCE,
+        fallback_threshold=settings.SMART_VOICE_FALLBACK_CONFIDENCE
     )
 
-    if zip_intent is not None:
-        if vosk_valid and vosk_intent != zip_intent:
-            return reject_stt("Conflicting commands")
+    metrics["fusion_method"] = method
 
-        print("Fusion: ZIPFORMER_DIRECT")
-        return zip_text
+    if not final_text:
+        metrics["reason"] = reason
+        return reject_stt(reason)
 
-    if zip_text:
-        result = nlu.predict(zip_text)
-        semantic_intent = result["intent"]
-    else:
-        semantic_intent = "UNKNOWN"
-
-    if vosk_intent in {"DOOR_OPEN", "DOOR_CLOSE"}:
-        vosk_valid = False
-
-    if vosk_valid:
-        if (
-            zip_text.startswith("tắt ")
-            and vosk_intent.endswith("_ON")
-        ):
-            return reject_stt("Conflicting ON/OFF actions")
-
-        if (
-            zip_text.startswith("bật ")
-            and vosk_intent.endswith("_OFF")
-        ):
-            return reject_stt("Conflicting ON/OFF actions")
-
-        if semantic_intent not in {
-            "UNKNOWN",
-            vosk_intent
-        }:
-            return reject_stt("Conflicting intents")
-
-        context_intent = assistant.context.resolve(
-            zip_text
-        )
-
-        if context_intent not in {
-            None,
-            "UNKNOWN",
-            vosk_intent
-        }:
-            return reject_stt("Conflicting context")
-
-        print("Fusion: VOSK_FALLBACK")
-        print("Warning: automatic execution candidate")
-
-        return vosk_text
-
-    if zip_text.startswith(
-        ("bật ", "tắt ", "tăng ", "giảm ")
-    ):
-        known_device = any(
-            x in zip_text.split()
-            for x in ["quạt", "gió", "đèn"]
-        )
-
-        context_intent = assistant.context.resolve(
-            zip_text
-        )
-
-        if not known_device and context_intent in {
-            None,
-            "UNKNOWN"
-        }:
-            return reject_stt("Unclear device")
-
-    print("Fusion: ZIPFORMER_SEMANTIC")
-
-    return zip_text
-
-
+    print("Fusion:", method)
+    return final_text
 
 
 MAX_PENDING = settings.SMART_VOICE_MAX_PENDING
@@ -548,6 +493,8 @@ def ai_worker():
         except queue.Empty:
             continue
 
+        event = None
+
         try:
             if not valid_session(sid):
                 continue
@@ -574,14 +521,33 @@ def ai_worker():
                 "ms"
             )
 
-            text = transcribe(audio)
+            event = {
+                "timestamp": utc_now(),
+                "session_id": sid,
+                "queue_wait_ms": round(wait * 1000, 2),
+                "status": "cancelled"
+            }
+
+            stt_start = time.perf_counter()
+
+            try:
+                text = transcribe(audio, event, sid, queued_at)
+            finally:
+                event["stt_ms"] = round(
+                    (time.perf_counter() - stt_start) * 1000,
+                    2
+                )
 
             text = nlu.normalize(text or "")
+            event["final_text"] = text
 
             if not valid_session(sid):
+                event["reason"] = "SESSION_INVALID"
                 continue
 
             if time.monotonic() - queued_at > MAX_JOB_AGE:
+                event["status"] = "expired"
+                event["reason"] = "EXPIRED_TRANSCRIPTION"
                 switch_session(
                     False,
                     sid,
@@ -590,9 +556,12 @@ def ai_worker():
                 continue
 
             if not text:
+                event["status"] = "rejected"
+                event.setdefault("reason", "EMPTY_TRANSCRIPT")
                 continue
 
             if text in sleep_words:
+                event = None
                 assistant.reset()
 
                 switch_session(
@@ -608,6 +577,7 @@ def ai_worker():
                 "trợ lý ơi",
                 "trợ lí"
             }:
+                event = None
                 print("Assistant is listening")
                 touch(sid)
                 continue
@@ -617,9 +587,52 @@ def ai_worker():
 
             start = time.perf_counter()
 
-            result = assistant.process(text)
+            try:
+                result = assistant.process(text)
 
-            elapsed = time.perf_counter() - start
+                if (
+                    DRY_RUN
+                    and result.get("execution") == "executed"
+                ):
+                    result["execution"] = "dry_run"
+
+                result["stt_config"] = {
+                    "zipformer_gain": ZIPFORMER_GAIN,
+                    "vosk_gain": VOSK_GAIN,
+                    "hotwords_score": settings.SMART_VOICE_HOTWORDS_SCORE,
+                    "beam_paths": settings.SMART_VOICE_BEAM_PATHS,
+                    "fusion_mode": FUSION_MODE,
+                    "dry_run": DRY_RUN
+                }
+            finally:
+                elapsed = time.perf_counter() - start
+
+                event["nlu_action_ms"] = round(
+                    elapsed * 1000, 2
+                )
+
+            action = result.get("action") or {}
+
+            event.update({
+                "intent": result.get("intent"),
+                "device": (
+                    action.get("device")
+                    or action.get("sensor")
+                ),
+                "similarity": result.get("similarity"),
+                "status": classify_result(result),
+                "reason": (
+                    result.get("reason")
+                    or result.get("error")
+                    or (
+                        "SENSOR_UNAVAILABLE"
+                        if classify_result(result)
+                        == "sensor_unavailable"
+                        else None
+                    )
+                ),
+                "result": result
+            })
 
             print(json.dumps(
                 result,
@@ -646,6 +659,10 @@ def ai_worker():
             touch(sid)
 
         except Exception as error:
+            if event is not None:
+                event["status"] = "failed"
+                event["reason"] = str(error)
+
             print("Worker error:", error)
 
             assistant.reset()
@@ -657,6 +674,19 @@ def ai_worker():
             )
 
         finally:
+            if event is not None:
+                event["total_ms"] = round(
+                    (time.monotonic() - queued_at) * 1000,
+                    2
+                )
+
+                try:
+                    history_id = record_event(event)
+                    print("History saved:", history_id)
+
+                except Exception as error:
+                    print("History error:", error)
+
             jobs.task_done()
 
             print(
@@ -752,8 +782,12 @@ def capture_loop():
             audio = preprocess(data)
 
             if not active:
+                wake_audio = np.clip(
+                    audio * MIC_GAIN, -1.0, 1.0
+                )
+
                 pcm = (
-                    audio * 32767
+                    wake_audio * 32767
                 ).astype(np.int16).tobytes()
 
                 if wake_recognizer.AcceptWaveform(pcm):
@@ -855,10 +889,15 @@ def capture_loop():
 
 print("=" * 40)
 print("STT model: Hybrid Vosk + Zipformer")
-print("Execution: AUTO EXECUTE")
+print("Execution:", "DRY RUN" if DRY_RUN else "AUTO EXECUTE")
 print("Mode: THREADED")
 print("Microphone:", device["name"])
-print("Microphone gain:", MIC_GAIN)
+print("Wake gain:", MIC_GAIN)
+print("Zipformer gain:", ZIPFORMER_GAIN)
+print("Vosk gain:", VOSK_GAIN)
+print("Fusion mode:", FUSION_MODE)
+print("Hotwords score:", settings.SMART_VOICE_HOTWORDS_SCORE)
+print("Beam paths:", settings.SMART_VOICE_BEAM_PATHS)
 print("Speech threshold:", SPEECH_THRESHOLD)
 print("Max pending:", MAX_PENDING)
 print("Max job age:", MAX_JOB_AGE)

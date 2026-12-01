@@ -13,3 +13,26 @@ TỐC ĐỘ QUẠT
 ĐÈN NGỦ
 ĐÓNG CỬA
 ĐỘ ẨM
+TẮT QUẠT
+BẬT QUẠT
+TẮT CÁI QUẠT
+BẬT CÁI QUẠT
+DỪNG QUẠT
+QUẠT CẤP MỘT
+QUẠT CẤP HAI
+QUẠT CẤP BA
+TĂNG TỐC ĐỘ QUẠT
+GIẢM TỐC ĐỘ QUẠT
+TRỜI NÓNG QUÁ
+TRỜI LẠNH QUÁ
+TẮT ĐÈN
+BẬT ĐÈN
+BẬT QUẠT CẤP MỘT
+CHO QUẠT CHẠY CẤP MỘT
+QUẠT MỨC MỘT
+BẬT QUẠT CẤP HAI
+CHO QUẠT CHẠY CẤP HAI
+QUẠT MỨC HAI
+BẬT QUẠT CẤP BA
+CHO QUẠT CHẠY CẤP BA
+QUẠT MỨC BA

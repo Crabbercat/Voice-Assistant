@@ -22,6 +22,21 @@ DIRECT_INTENTS = {
 }
 
 
+DIRECT_INTENTS.update({
+    "bật quạt cấp một": "FAN_LEVEL_1",
+    "cho quạt chạy cấp một": "FAN_LEVEL_1",
+    "quạt mức một": "FAN_LEVEL_1",
+
+    "bật quạt cấp hai": "FAN_LEVEL_2",
+    "cho quạt chạy cấp hai": "FAN_LEVEL_2",
+    "quạt mức hai": "FAN_LEVEL_2",
+
+    "bật quạt cấp ba": "FAN_LEVEL_3",
+    "cho quạt chạy cấp ba": "FAN_LEVEL_3",
+    "quạt mức ba": "FAN_LEVEL_3"
+})
+
+
 class AutoActions(ActionManager):
     def set_door(self, is_open):
         if self.execute:

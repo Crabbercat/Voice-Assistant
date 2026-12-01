@@ -16,7 +16,16 @@ EXTRA_EXAMPLES = {
         "để quạt nghỉ đi",
         "không muốn dùng quạt nữa",
         "dừng làm mát căn phòng",
-        "gió mát đủ rồi"
+        "gió mát đủ rồi",
+        "trời lạnh quá",
+        "trong phòng lạnh quá",
+        "lạnh quá rồi",
+        "tôi thấy lạnh quá",
+        "tôi cảm thấy lạnh",
+        "gió lạnh quá",
+        "không cần làm mát nữa",
+        "phòng lạnh quá",
+        "mát đủ rồi"
     ],
     "FAN_INCREASE": [
         "quạt đang quay quá chậm",
@@ -155,6 +164,39 @@ class SemanticNLUV2(SemanticNLU):
                 "không muốn dùng"
             ]):
                 return "FAN_OFF"
+
+        cold_requests = {
+            "trời lạnh quá",
+            "trong phòng lạnh quá",
+            "lạnh quá",
+            "lạnh quá rồi",
+            "tôi thấy lạnh quá",
+            "tôi cảm thấy lạnh",
+            "gió lạnh quá",
+            "phòng lạnh quá",
+            "không cần làm mát nữa",
+            "mát đủ rồi"
+        }
+
+        if text in cold_requests:
+            return "FAN_OFF"
+
+        if text in {
+            "ta cuộc",
+            "tắt cuộc",
+            "tắt word",
+            "tắc của",
+            "tác của",
+            "tắc ngọt",
+            "tác quạt",
+            "tắt gộp",
+            "hoặc cấp một",
+            "dừng bọt",
+            "dừng gọt",
+            "bắt buộc",
+            "bạc cuọt"
+        }:
+            return "UNKNOWN"
 
         fan_context = "quạt" in text or "gió" in text
 

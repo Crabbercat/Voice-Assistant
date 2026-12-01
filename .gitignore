@@ -16,7 +16,6 @@ build/
 node_modules/
 .DS_Store
 
-
 # AI models
 /models/
 
@@ -40,3 +39,26 @@ __pycache__/
 
 # Audio test data
 /test_audio_samples/
+
+*.sqlite3-*
+/venv/
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+/logs/
+*.log
+*.tmp
+*.part
+*.backup
+*.before_*.py
+/frontend/.dart_tool/
+/frontend/build/
+/frontend/android/.gradle/
+/frontend/android/local.properties
+/frontend/android/key.properties
+*.jks
+*.keystore
+*.apk

@@ -8,7 +8,10 @@ on Raspberry Pi using:
 - Vosk Small Vietnamese 0.4
 - Zipformer Vietnamese 30M INT8
 - Multilingual MiniLM L12 V2 INT8 ARM64
-- Hybrid STT and Decision Fusion
+- Dual-gain Hybrid STT and Decision Fusion V5
+- Session-aware Command Clarification
+- SQLite Voice History and AI Statistics
+- Flutter History and Statistics
 - Semantic NLU and Context Management
 - Multithreaded audio processing
 - Automatic device execution
@@ -56,7 +59,14 @@ SMART_VOICE_ENABLED=true
 SMART_VOICE_AUTO_START=true
 SMART_VOICE_MIC_DEVICE=1
 SMART_VOICE_MIC_GAIN=4.0
-SMART_VOICE_SPEECH_THRESHOLD=0.0225
+SMART_VOICE_SPEECH_THRESHOLD=0.005625
+SMART_VOICE_ZIPFORMER_GAIN=1.0
+SMART_VOICE_VOSK_GAIN=2.0
+SMART_VOICE_HOTWORDS_SCORE=3.0
+SMART_VOICE_BEAM_PATHS=8
+SMART_VOICE_FALLBACK_CONFIDENCE=0.90
+SMART_VOICE_FUSION_MODE=strict
+SMART_VOICE_DRY_RUN=true
 SMART_VOICE_SESSION_TIMEOUT=60.0
 SMART_VOICE_CONTEXT_TIMEOUT=30.0
 VOICE_AUTO_START=false
@@ -94,6 +104,8 @@ The smart voice process starts automatically with FastAPI.
 | GET | /api/smart-voice/status | Assistant process status |
 | POST | /api/smart-voice/start | Start assistant |
 | POST | /api/smart-voice/stop | Stop assistant |
+| GET | /api/smart-voice/history | Voice history |
+| GET | /api/smart-voice/statistics | AI statistics |
 
 ### Vietnamese voice examples
 
@@ -131,8 +143,7 @@ Hotwords are stored in:
 - Automatic door control is intended for a supervised prototype.
 - Use only on a trusted local network.
 - Do not expose the backend directly to the public Internet.
-- Smart Voice history, statistics and Vietnamese TTS
-  are planned improvements.
+- Vietnamese neural TTS and spoken clarification are planned improvements.
 - The legacy voice APIs remain available separately.
 
 ---
@@ -343,3 +354,43 @@ Invoke-RestMethod `
 `Turn on the light` is rejected because multiple lights are available; `Don't turn on the light` is rejected due to negation. English is the default STT language and command vocabulary; Vietnamese command aliases remain available for backward compatibility. The current command catalogue is returned by `GET /api/voice/commands`. After installing `stt.txt`, send an English WAV using `Content-Type: audio/wav` to `POST /api/voice/transcribe`; the endpoint returns a transcript and preview without executing it. The `tiny` model is loaded once when STT or the microphone listener first starts, then reused in the process.
 
 For the full text, WAV, Wake Word, and microphone-listener walkthrough, see [docs/demo.md](docs/demo.md). The optional backend listener is enabled explicitly through its API and needs the `voice.txt` dependencies in addition to Faster-Whisper.
+
+
+## AI Evaluation
+
+Development dataset: 36 recorded Vietnamese utterances.
+
+| Method | Sentence accuracy |
+|--------|-------------------|
+| Zipformer baseline | 33.33% |
+| Optimized Zipformer | 58.33% |
+| Vosk Grammar | 77.78% |
+| Hybrid Oracle | 94.44% |
+
+| Fusion method | Intent accuracy |
+|---------------|-----------------|
+| Zipformer | 61.11% |
+| Vosk | 86.11% |
+| Hybrid Wide | 94.44% |
+| Hybrid Strict | 83.33% |
+
+These results are from a development dataset used for tuning.
+They are not independent production accuracy measurements.
+
+Hybrid Wide is restricted to dry-run evaluation.
+
+Decision Fusion V5 introduces session-bound confirmation
+for uncertain fan commands.
+
+The clarification request expires after 12 seconds.
+Spoken responses are planned for the next development stage.
+
+## Next Development Stage
+
+- Vietnamese offline neural TTS
+- Response Generator
+- Half-duplex audio processing
+- Spoken clarification
+- Independent evaluation
+- Systemd deployment
+- API security
