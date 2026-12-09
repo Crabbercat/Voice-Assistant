@@ -54,7 +54,6 @@ MAX_COMMAND_BLOCKS = math.ceil(
 )
 
 VOSK_PATH = "models/vosk/vosk-model-small-vn-0.4"
-WHISPER_MODEL = "tiny"
 
 WAKE_WORD = "trợ lý ơi"
 
