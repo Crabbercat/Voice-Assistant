@@ -246,6 +246,13 @@ Mở `http://localhost:5173`. Trong phần **Cài đặt** của giao diện, nh
 
 Lưu ý: backend hiện chỉ cho phép CORS từ `localhost:5173` và `127.0.0.1:5173`. Vì vậy, nếu mở giao diện Flutter trực tiếp từ một thiết bị khác bằng địa chỉ IP LAN của máy chạy giao diện, cần bổ sung origin đó vào cấu hình CORS trong `backend/app/main.py`.
 
+## Tích hợp ThingsBoard
+
+Có thể chạy ThingsBoard CE bằng Docker, gửi trạng thái các thiết bị và dữ liệu
+cảm biến mẫu từ backend, sau đó giám sát trên dashboard. Xem
+[hướng dẫn tích hợp ThingsBoard](docs/thingsboard.md) để khởi tạo nền tảng, cấu
+hình access token và tạo widget.
+
 ## Chạy backend trên Raspberry Pi
 
 Hướng dẫn này dùng Raspberry Pi OS 64-bit. Raspberry Pi và thiết bị truy cập cần kết nối cùng mạng Wi-Fi/LAN.

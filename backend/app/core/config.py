@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     VOICE_SENSOR_MAX_AGE_SECONDS: int = Field(default=15, gt=0, le=3600)
     COMMAND_CATALOG_PATH: str = "hardware/configs/commands.json"
     DATABASE_URL: str = "sqlite+aiosqlite:///./viethome.db"
+    THINGSBOARD_ENABLED: bool = False
+    THINGSBOARD_URL: str = "http://127.0.0.1:8080"
+    THINGSBOARD_DEVICE_TOKEN: str = ""
+    THINGSBOARD_INTERVAL_SECONDS: float = Field(default=10.0, gt=0)
+    THINGSBOARD_SAMPLE_DATA: bool = False
     API_PREFIX: str = "/api/v1"
     COMMAND_SIMILARITY_THRESHOLD: float = Field(default=80, ge=0, le=100)
     STT_MODEL: str = "tiny"

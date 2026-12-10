@@ -15,15 +15,40 @@ from app.services.voice_service import (
     VoiceServiceUnavailableError,
     voice_service,
 )
+from app.services.thingsboard_service import thingsboard_service
 
 from app.api.fan_routes import router as fan_router
 
 logger = logging.getLogger(__name__)
 
 
+async def _publish_thingsboard_telemetry() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(
+                thingsboard_service.publish_current_telemetry
+            )
+        except Exception:
+            logger.exception("ThingsBoard telemetry publish failed")
+        await asyncio.sleep(settings.THINGSBOARD_INTERVAL_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("Starting %s", settings.APP_NAME)
+    thingsboard_task: asyncio.Task[None] | None = None
+    if settings.THINGSBOARD_ENABLED:
+        if settings.THINGSBOARD_DEVICE_TOKEN:
+            thingsboard_task = asyncio.create_task(
+                _publish_thingsboard_telemetry(),
+                name="thingsboard-telemetry",
+            )
+        else:
+            logger.error(
+                "ThingsBoard integration is enabled but "
+                "THINGSBOARD_DEVICE_TOKEN is empty"
+            )
+
     if settings.SMART_VOICE_ENABLED:
         if settings.SMART_VOICE_AUTO_START:
             try:
@@ -46,6 +71,13 @@ async def lifespan(_: FastAPI):
     try:
         yield
     finally:
+        if thingsboard_task is not None:
+            thingsboard_task.cancel()
+            try:
+                await thingsboard_task
+            except asyncio.CancelledError:
+                pass
+
         try:
             await asyncio.to_thread(
                 smart_voice_service.stop
