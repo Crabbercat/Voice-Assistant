@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     COMMAND_CATALOG_PATH: str = "hardware/configs/commands.json"
     DATABASE_URL: str = "sqlite+aiosqlite:///./viethome.db"
     THINGSBOARD_ENABLED: bool = False
-    THINGSBOARD_URL: str = "http://127.0.0.1:8080"
+    THINGSBOARD_URL: str = "https://thingsboard.cloud"
     THINGSBOARD_DEVICE_TOKEN: str = ""
     THINGSBOARD_INTERVAL_SECONDS: float = Field(default=10.0, gt=0)
     THINGSBOARD_SAMPLE_DATA: bool = False

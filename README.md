@@ -249,10 +249,10 @@ Lưu ý: backend hiện chỉ cho phép CORS từ `localhost:5173` và `127.0.0.
 
 ## Tích hợp ThingsBoard
 
-Có thể chạy ThingsBoard CE bằng Docker, gửi trạng thái các thiết bị và dữ liệu
-cảm biến mẫu từ backend, sau đó giám sát trên dashboard. Xem
-[hướng dẫn tích hợp ThingsBoard](docs/thingsboard.md) để khởi tạo nền tảng, cấu
-hình access token và tạo widget.
+Backend gửi trạng thái thiết bị và dữ liệu cảm biến mẫu qua HTTPS lên
+ThingsBoard Cloud, không cần chạy ThingsBoard bằng Docker. Xem
+[hướng dẫn tích hợp ThingsBoard](docs/thingsboard.md) để tạo thiết bị Cloud,
+cấu hình access token và tạo dashboard.
 
 ## Chạy backend trên Raspberry Pi
 

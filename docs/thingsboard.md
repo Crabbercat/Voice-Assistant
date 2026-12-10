@@ -1,53 +1,41 @@
-# Tích hợp và giám sát dữ liệu bằng ThingsBoard
+# Tích hợp và giám sát dữ liệu bằng ThingsBoard Cloud
 
-ThingsBoard CE nhận telemetry từ backend FastAPI bằng HTTP. Khi bật tích hợp,
-backend gửi trạng thái đèn, quạt, cửa và nhiệt độ/độ ẩm (nếu có) theo chu kỳ.
-`THINGSBOARD_SAMPLE_DATA=true` tạo dữ liệu nhiệt độ/độ ẩm biến thiên để demo khi
-không có cảm biến DHT; trạng thái thiết bị vẫn lấy từ backend.
+Backend FastAPI gửi telemetry qua HTTPS tới ThingsBoard Cloud. Không cần cài
+hoặc chạy ThingsBoard bằng Docker. `thingsboard.io` là trang dự án/tài liệu;
+địa chỉ Cloud mặc định để đăng nhập và nhận telemetry là
+[`https://thingsboard.cloud`](https://thingsboard.cloud).
 
-## 1. Khởi chạy ThingsBoard
+Kết nối của backend dùng HTTP API và Device access token theo
+[tài liệu HTTP API chính thức](https://thingsboard.io/docs/paas/reference/http-api/getting-connected/).
 
-Cần Docker Desktop đang chạy. Từ thư mục gốc repository, khởi tạo ThingsBoard
-cùng dữ liệu demo tích hợp sẵn:
+## 1. Tạo thiết bị Cloud
 
-```powershell
-docker compose -f docker-compose.thingsboard.yml run --rm `
-  -e INSTALL_TB=true -e LOAD_DEMO=true thingsboard-ce
-```
-
-Sau khi lệnh khởi tạo hoàn tất, chạy dịch vụ:
-
-```powershell
-docker compose -f docker-compose.thingsboard.yml up -d
-docker compose -f docker-compose.thingsboard.yml logs -f thingsboard-ce
-```
-
-Mở `http://localhost:8080`. Tài khoản Tenant Administrator mặc định là
-`tenant@thingsboard.org` / `tenant`; đổi mật khẩu trước khi sử dụng trên mạng
-không tin cậy. Cấu hình này dành cho đồ án/demo đơn máy, dùng PostgreSQL và hàng
-đợi in-memory; không dùng như cấu hình production.
-
-## 2. Tạo thiết bị nhận dữ liệu
-
-Đăng nhập tenant, mở **Entities → Devices → Add new device**, tạo thiết bị tên
-`VietHome AI`. Mở thiết bị vừa tạo, vào **Details → Copy access token** để lấy
+Đăng nhập ThingsBoard Cloud, mở **Entities → Devices → Add new device**, tạo
+thiết bị tên `VietHome AI`. Mở thiết bị và chọn **Copy access token** để lấy
 Device access token.
+
+## 2. Cấu hình backend
 
 Tạo `backend\.env` nếu chưa có và điền:
 
 ```dotenv
 THINGSBOARD_ENABLED=true
-THINGSBOARD_URL=http://127.0.0.1:8080
+THINGSBOARD_URL=https://thingsboard.cloud
 THINGSBOARD_DEVICE_TOKEN=<device-access-token>
 THINGSBOARD_INTERVAL_SECONDS=10
 THINGSBOARD_SAMPLE_DATA=true
 ```
 
-Không commit token vào Git. Nếu backend chạy trên máy khác, thay
-`127.0.0.1` bằng IP LAN máy đang chạy ThingsBoard và chỉ cho phép kết nối trong
-mạng tin cậy.
+Nếu tenant của bạn cung cấp hostname Cloud riêng, dùng hostname đó cho
+`THINGSBOARD_URL`. Không commit access token vào Git.
 
-## 3. Gửi và xác nhận telemetry
+`THINGSBOARD_SAMPLE_DATA=true` tạo nhiệt độ/độ ẩm mô phỏng khi backend chưa đọc
+được cảm biến, phù hợp để trình diễn. Khi sử dụng DHT11 thật, đặt
+`THINGSBOARD_SAMPLE_DATA=false`; cảm biến cần chạy trên Raspberry Pi và có
+driver/phần cứng được cấu hình đúng. Lưu ý `MOCK_HARDWARE=false` hiện bật GPIO
+thật cho cả thiết bị chấp hành, không chỉ riêng cảm biến.
+
+## 3. Khởi động và xác nhận dữ liệu
 
 Khởi động backend như thường lệ:
 
@@ -56,38 +44,29 @@ pip install -r backend\requirements\development.txt
 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
 ```
 
-Trong **Entities → Devices → VietHome AI → Latest telemetry**, các key sẽ xuất
-hiện sau lần gửi đầu tiên:
+Trong ThingsBoard Cloud, mở **Entities → Devices → VietHome AI → Latest
+telemetry**. Các key xuất hiện sau lần gửi telemetry đầu tiên:
 
 | Key | Ý nghĩa |
 |---|---|
-| `temperature_c`, `humidity_percent` | Cảm biến thật; hoặc số liệu mẫu dao động khi bật chế độ mẫu |
+| `temperature_c`, `humidity_percent` | Cảm biến thật hoặc dữ liệu mẫu |
 | `living_room_light_is_on`, `bedroom_light_is_on` | Trạng thái hai đèn |
 | `fan_is_on`, `fan_speed_level`, `fan_speed_percent` | Trạng thái và tốc độ quạt |
 | `door_is_open` | Trạng thái cửa |
 
 Điều khiển thiết bị bằng API hoặc giao diện hiện có; ThingsBoard cập nhật trạng
-thái ở chu kỳ kế tiếp. Để tắt dữ liệu mô phỏng khi dùng cảm biến thật, đặt
-`THINGSBOARD_SAMPLE_DATA=false`. Đặt `THINGSBOARD_ENABLED=false` để dừng gửi
-telemetry mà không ảnh hưởng chức năng backend.
+thái ở chu kỳ kế tiếp. Đặt `THINGSBOARD_ENABLED=false` để dừng gửi telemetry mà
+không ảnh hưởng chức năng backend.
 
 ## 4. Dashboard gợi ý
 
-Trong **Dashboards**, tạo dashboard mới và thêm các widget từ thư viện widget:
+Trong **Dashboards**, tạo dashboard và thêm widget dùng thiết bị `VietHome AI`
+làm datasource:
 
 - **Time-series line chart** cho `temperature_c` và `humidity_percent`.
 - **Latest value / digital gauge** cho các key trạng thái bật/tắt và
   `door_is_open`.
 - **Latest value / gauge** cho `fan_speed_percent` (0–100).
 
-Chọn thiết bị `VietHome AI` làm datasource cho từng widget. Với giá trị Boolean,
-có thể cấu hình label ON/OFF và màu tương ứng trong phần widget settings.
-
-## Dừng dịch vụ
-
-```powershell
-docker compose -f docker-compose.thingsboard.yml down
-```
-
-Dữ liệu PostgreSQL được giữ trong Docker volume khi dừng bằng lệnh trên. Chỉ xóa
-volume khi chủ động muốn xóa dữ liệu ThingsBoard.
+Với giá trị Boolean, cấu hình label ON/OFF và màu tương ứng trong phần widget
+settings.
