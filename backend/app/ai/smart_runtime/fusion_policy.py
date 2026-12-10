@@ -81,7 +81,18 @@ SLEEP_WORDS = {
 WAKE_WORDS = {
     "trợ lý",
     "trợ lý ơi",
-    "trợ lí"
+    "trợ lí",
+    "hello",
+    "hi",
+    "xin chào",
+    "chào trợ lý",
+    "chào em",
+    "chào bạn",
+    "chào bạn ơi",
+    "chào bạn nhé",
+    "chào bạn nha",
+    "chào bạn ạ",
+    "em yêu ơi"
 }
 
 
