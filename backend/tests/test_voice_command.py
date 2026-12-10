@@ -181,3 +181,43 @@ def test_smart_voice_both_lights_commands_control_two_lights() -> None:
         ("/devices/light/state", {"is_on": False}),
         ("/devices/light_bed/state", {"is_on": False}),
     ]
+
+
+def test_smart_voice_all_devices_excludes_door() -> None:
+    class FakeNLU:
+        @staticmethod
+        def normalize(text: str) -> str:
+            return text
+
+    assistant = AutoAssistant(FakeNLU())
+    assistant.actions.execute = True
+    requests: list[tuple[str, dict[str, object]]] = []
+
+    def fake_request(path: str, payload: dict[str, object] | None = None):
+        requests.append((path, payload or {}))
+        if path == "/devices/fan/speed":
+            return {"speed_level": payload["level"]}
+        return {"is_on": payload["is_on"]}
+
+    assistant.actions.request = fake_request
+
+    turned_on = assistant.process("bật tất cả thiết bị")
+    turned_off = assistant.process("tắt tất cả thiết bị")
+
+    assert turned_on["intent"] == "ALL_DEVICES_ON"
+    assert turned_on["action"]["devices"] == ["light", "light_bed", "fan"]
+    assert turned_on["action"]["excluded_devices"] == ["door"]
+    assert turned_on["action"]["fan_level"] == 2
+
+    assert turned_off["intent"] == "ALL_DEVICES_OFF"
+    assert turned_off["action"]["fan_level"] == 0
+
+    assert requests == [
+        ("/devices/light/state", {"is_on": True}),
+        ("/devices/light_bed/state", {"is_on": True}),
+        ("/devices/fan/speed", {"level": 2}),
+        ("/devices/light/state", {"is_on": False}),
+        ("/devices/light_bed/state", {"is_on": False}),
+        ("/devices/fan/speed", {"level": 0}),
+    ]
+    assert all("/door/" not in path for path, _ in requests)
