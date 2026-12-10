@@ -1,9 +1,12 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.api.voice_routes import router as voice_router
@@ -132,3 +135,16 @@ app.include_router(voice_response_router)
 
 
 app.include_router(smart_voice_router)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+VOICE_MONITOR_DIR = PROJECT_ROOT / "tools" / "voice-monitor"
+
+if VOICE_MONITOR_DIR.is_dir():
+    app.mount(
+        "/voice-monitor",
+        StaticFiles(
+            directory=VOICE_MONITOR_DIR,
+            html=True,
+        ),
+        name="voice-monitor",
+    )

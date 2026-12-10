@@ -22,6 +22,7 @@ def test_voice_status_reports_disabled_stopped_state(monkeypatch) -> None:
 
 def test_voice_start_requires_opt_in(monkeypatch) -> None:
     monkeypatch.setattr(settings, "VOICE_ENABLED", False)
+    monkeypatch.setattr(settings, "SMART_VOICE_ENABLED", False)
 
     response = client.post("/api/voice/start")
 
@@ -33,6 +34,7 @@ def test_voice_start_returns_service_error_for_unavailable_microphone(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(settings, "VOICE_ENABLED", True)
+    monkeypatch.setattr(settings, "SMART_VOICE_ENABLED", False)
 
     def fail_to_start() -> dict[str, object]:
         raise VoiceServiceUnavailableError("No input device.")

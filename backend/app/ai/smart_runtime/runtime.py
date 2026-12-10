@@ -13,6 +13,7 @@ import time
 import queue
 import math
 import threading
+from datetime import datetime, timezone
 
 from collections import deque
 
@@ -26,6 +27,32 @@ from pathlib import Path
 from .semantic_nlu_v2 import SemanticNLUV2
 
 SetLogLevel(-1)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+MODEL_LOG_DIR = PROJECT_ROOT / "tools" / "logs"
+MODEL_LOG_LOCK = threading.Lock()
+
+
+def write_model_log(category, payload):
+    try:
+        MODEL_LOG_DIR.mkdir(parents=True, exist_ok=True)
+        entry = {
+            "timestamp": datetime.now(timezone.utc).isoformat(
+                timespec="milliseconds"
+            ),
+            **payload,
+        }
+        log_path = MODEL_LOG_DIR / f"smart_voice-{category}.jsonl"
+        line = json.dumps(
+            entry,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        with MODEL_LOG_LOCK:
+            with log_path.open("a", encoding="utf-8") as log_file:
+                log_file.write(line + "\n")
+    except Exception:
+        pass
 
 MIC_DEVICE = settings.SMART_VOICE_MIC_DEVICE
 TARGET_RATE = settings.SMART_VOICE_SAMPLE_RATE
@@ -308,6 +335,11 @@ def reject_stt(reason):
     assistant.reset()
     print("Fusion: REJECTED")
     print("Reason:", reason)
+    write_model_log("stt", {
+        "event": "fusion",
+        "method": "REJECTED",
+        "reason": reason,
+    })
     return ""
 
 
@@ -330,6 +362,15 @@ def transcribe(audio, metrics, sid, queued_at):
         float(np.mean(np.abs(audio) >= 0.999)) * 100,
         4
     ), "%")
+    write_model_log("stt", {
+        "event": "audio",
+        "session_id": sid,
+        "audio_peak": round(float(np.max(np.abs(audio))), 4),
+        "clipping_percent": round(
+            float(np.mean(np.abs(audio) >= 0.999)) * 100,
+            4,
+        ),
+    })
 
     start = time.perf_counter()
 
@@ -368,6 +409,17 @@ def transcribe(audio, metrics, sid, queued_at):
         zip_time + vosk_time, 3
     ), "s")
 
+    write_model_log("stt", {
+        "event": "decoded",
+        "session_id": sid,
+        "zipformer_text": zip_text,
+        "zipformer_ms": round(zip_time * 1000, 2),
+        "vosk_text": vosk_text,
+        "vosk_ms": round(vosk_time * 1000, 2),
+        "vosk_confidence": round(float(confidence), 4),
+        "stt_ms": round((zip_time + vosk_time) * 1000, 2),
+    })
+
     final_text, method, reason = clarification.decide(
         session_id=sid,
         queued_at=queued_at,
@@ -389,6 +441,16 @@ def transcribe(audio, metrics, sid, queued_at):
         return reject_stt(reason)
 
     print("Fusion:", method)
+    write_model_log("stt", {
+        "event": "fusion",
+        "session_id": sid,
+        "method": method,
+        "reason": reason,
+        "final_text": final_text,
+        "zipformer_text": zip_text,
+        "vosk_text": vosk_text,
+        "vosk_confidence": round(float(confidence), 4),
+    })
     return final_text
 
 
@@ -655,6 +717,14 @@ def ai_worker():
                 "ms"
             )
 
+            write_model_log("nlu", {
+                "event": "recognized",
+                "session_id": sid,
+                "text": text,
+                "result": result,
+                "nlu_action_ms": round(elapsed * 1000, 2),
+            })
+
             touch(sid)
 
         except Exception as error:
@@ -663,6 +733,11 @@ def ai_worker():
                 event["reason"] = str(error)
 
             print("Worker error:", error)
+            write_model_log("runtime", {
+                "event": "worker_error",
+                "session_id": sid,
+                "error": str(error),
+            })
 
             assistant.reset()
 
@@ -902,6 +977,17 @@ print("Max pending:", MAX_PENDING)
 print("Max job age:", MAX_JOB_AGE)
 print("State: STANDBY")
 print("=" * 40)
+write_model_log("runtime", {
+    "event": "startup",
+    "stt_model": "Hybrid Vosk + Zipformer",
+    "execution": "DRY RUN" if DRY_RUN else "AUTO EXECUTE",
+    "microphone": device["name"],
+    "microphone_device": MIC_DEVICE,
+    "vosk_model": VOSK_PATH,
+    "zipformer_model": str(MODEL_DIR),
+    "fusion_mode": FUSION_MODE,
+    "speech_threshold": SPEECH_THRESHOLD,
+})
 
 worker = threading.Thread(
     target=ai_worker,
@@ -915,6 +1001,10 @@ try:
 
 except KeyboardInterrupt:
     print("Stopping assistant...")
+    write_model_log("runtime", {
+        "event": "stopping",
+        "reason": "KeyboardInterrupt",
+    })
 
 finally:
     stop_event.set()
@@ -926,3 +1016,6 @@ finally:
     worker.join()
 
     print("Assistant stopped")
+    write_model_log("runtime", {
+        "event": "stopped",
+    })

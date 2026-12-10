@@ -106,6 +106,7 @@ The smart voice process starts automatically with FastAPI.
 | POST | /api/smart-voice/stop | Stop assistant |
 | GET | /api/smart-voice/history | Voice history |
 | GET | /api/smart-voice/statistics | AI statistics |
+| GET | /api/smart-voice/logs/{category} | Model log (`stt`, `nlu`, `runtime`) |
 
 ### Vietnamese voice examples
 

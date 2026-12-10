@@ -1,4 +1,5 @@
 from .smart_action_manager import SmartAssistant, ActionManager
+from app.ai.tts.service import voice_response_service
 
 DIRECT_INTENTS = {
     "bật quạt": "FAN_ON",
@@ -18,7 +19,10 @@ DIRECT_INTENTS = {
     "quạt cấp 2": "FAN_LEVEL_2",
     "quạt cấp 3": "FAN_LEVEL_3",
     "mở cửa": "DOOR_OPEN",
-    "đóng cửa": "DOOR_CLOSE"
+    "đóng cửa": "DOOR_CLOSE",
+    "nhiệt độ": "TEMPERATURE",
+    "độ ẩm": "HUMIDITY",
+    "thông tin cảm biến": "SENSORS_SUMMARY",
 }
 
 
@@ -55,6 +59,50 @@ class AutoActions(ActionManager):
         }
 
     def run(self, intent):
+        if intent == "SENSORS_SUMMARY":
+            dashboard = self.request("/dashboard")
+            sensors = dashboard.get("sensors", {})
+            temperature = sensors.get("temperature")
+            humidity = sensors.get("humidity")
+
+            action = {
+                "sensor": "temperature_humidity",
+                "temperature": temperature,
+                "humidity": humidity,
+                "available": (
+                    temperature is not None
+                    and humidity is not None
+                ),
+                "temperature_unit": "C",
+                "humidity_unit": "%",
+            }
+            voice_response_service.respond_to_sensor("summary")
+            return action
+
+        if intent == "TEMPERATURE":
+            dashboard = self.request("/dashboard")
+            value = dashboard.get("sensors", {}).get("temperature")
+            action = {
+                "sensor": "temperature",
+                "value": value,
+                "available": value is not None,
+                "unit": "C",
+            }
+            voice_response_service.respond_to_sensor("temperature")
+            return action
+
+        if intent == "HUMIDITY":
+            dashboard = self.request("/dashboard")
+            value = dashboard.get("sensors", {}).get("humidity")
+            action = {
+                "sensor": "humidity",
+                "value": value,
+                "available": value is not None,
+                "unit": "%",
+            }
+            voice_response_service.respond_to_sensor("humidity")
+            return action
+
         if intent in {
             "FAN_LEVEL_1",
             "FAN_LEVEL_2",
@@ -84,10 +132,19 @@ class AutoAssistant(SmartAssistant):
     def process(self, text):
         text = self.nlu.normalize(text)
 
-        if text not in DIRECT_INTENTS:
-            return super().process(text)
+        intent = DIRECT_INTENTS.get(text)
 
-        intent = DIRECT_INTENTS[text]
+        if "thông tin cảm biến" in text:
+            intent = "SENSORS_SUMMARY"
+        elif "nhiệt độ" in text and "độ ẩm" in text:
+            intent = "SENSORS_SUMMARY"
+        elif "nhiệt độ" in text:
+            intent = "TEMPERATURE"
+        elif "độ ẩm" in text:
+            intent = "HUMIDITY"
+
+        if intent is None:
+            return super().process(text)
 
         try:
             action = self.actions.run(intent)
@@ -100,13 +157,20 @@ class AutoAssistant(SmartAssistant):
             elif device:
                 self.context.update(device)
 
+            is_sensor = "sensor" in action
+            accepted = action.get("available", True) if is_sensor else True
+
             return {
                 "text": text,
                 "intent": intent,
-                "accepted": True,
+                "accepted": accepted,
                 "source": "direct_command",
                 "context": self.context.get_device(),
-                "execution": "executed",
+                "execution": (
+                    "sensor_read"
+                    if is_sensor
+                    else "executed"
+                ),
                 "action": action
             }
 
