@@ -5,7 +5,10 @@ import uuid
 from collections import OrderedDict
 from typing import Any, Literal
 
-from app.ai.tts.providers.dynamic_tts import LocalVietnameseTTS, TTSUnavailableError
+from app.ai.tts.providers.dynamic_tts import (
+    PiperVietnameseTTS,
+    TTSUnavailableError,
+)
 from app.ai.tts.providers.static_audio import (
     StaticAudioError,
     StaticAudioPlayer,
@@ -43,13 +46,13 @@ class VoiceResponseService:
     def __init__(
         self,
         static_player: StaticAudioPlayer | None = None,
-        tts_provider: LocalVietnameseTTS | None = None,
+        tts_provider: PiperVietnameseTTS | None = None,
         sensor_source: Any = dashboard_service,
         registry: Any = device_registry,
         idempotency_limit: int = 256,
     ) -> None:
         self.static_player = static_player or StaticAudioPlayer()
-        self.tts_provider = tts_provider or LocalVietnameseTTS()
+        self.tts_provider = tts_provider or PiperVietnameseTTS()
         self.sensor_source = sensor_source
         self.registry = registry
         self._playback_lock = threading.Lock()

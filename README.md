@@ -143,7 +143,8 @@ Hotwords are stored in:
 - Automatic door control is intended for a supervised prototype.
 - Use only on a trusted local network.
 - Do not expose the backend directly to the public Internet.
-- Vietnamese neural TTS and spoken clarification are planned improvements.
+- Piper Vietnamese neural TTS is supported by the dynamic voice-response provider.
+- Spoken clarification is still a planned improvement.
 - The legacy voice APIs remain available separately.
 
 ---
@@ -387,7 +388,7 @@ Spoken responses are planned for the next development stage.
 
 ## Next Development Stage
 
-- Vietnamese offline neural TTS
+- Improve the Piper Vietnamese voice setup and output-device selection
 - Response Generator
 - Half-duplex audio processing
 - Spoken clarification

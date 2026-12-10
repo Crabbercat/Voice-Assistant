@@ -29,36 +29,28 @@ deploying assets, test every key using
 `POST /api/voice/response/play/{response_key}` and verify
 `audio_played=true`.
 
-## Local Vietnamese TTS
+## Piper Vietnamese TTS
 
-The dynamic provider uses `pyttsx3` and the operating system's local
-speech engine. It does not call a cloud service. It selects only a voice
-whose installed metadata identifies Vietnamese (`vi`/`vi-VN`); an
-English voice is never used as a fallback.
+The dynamic provider uses the local `piper-tts` package and an offline
+Vietnamese ONNX voice. It does not call a cloud service.
 
-Install the Python adapter:
+Install Piper and download the default `vais1000` medium voice on Windows:
 
-```bash
-python -m pip install -r backend/requirements/tts.txt
+```powershell
+.\tools\setup_piper_tts.ps1
 ```
 
-On Raspberry Pi OS, install the local speech engine and inspect its
-Vietnamese voices:
+The model is stored under `models/piper/` and is ignored by Git. Manual
+configuration is available through:
 
-```bash
-sudo apt update
-sudo apt install -y espeak-ng libportaudio2 portaudio19-dev
-espeak-ng --voices=vi
-```
+- `PIPER_MODEL_PATH`
+- `PIPER_CONFIG_PATH`
+- `VOICE_TTS_VOICE`
+- `VOICE_TTS_RATE`
 
-The presence of `espeak-ng` does not guarantee that a usable Vietnamese
-voice is installed. Check the `tts_available` field at
-`GET /api/voice/response/status`. If the selected operating-system
-engine has no Vietnamese voice, install a compatible local voice for
-that OS and set `VOICE_TTS_VOICE` to its exact voice name or ID. On
-Windows, install a Vietnamese speech voice in Windows speech settings;
-the current development machine only exposes English voices, so
-Vietnamese TTS cannot be claimed as working there until one is installed.
+Check the `tts_available` field at `GET /api/voice/response/status`.
+Missing model files, missing Piper dependencies or unavailable speakers
+are reported through the existing controlled unavailable result.
 
 Keep `MOCK_HARDWARE=true` during demo setup. Audio output and TTS are
 optional; missing speakers, recordings, or voices must not prevent the
