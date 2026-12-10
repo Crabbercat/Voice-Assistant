@@ -85,3 +85,52 @@ def test_smart_voice_direct_command_calls_device_when_execution_is_enabled() -> 
     assert requests == [
         ("/devices/fan/speed", {"level": 3}),
     ]
+
+
+def test_smart_voice_direct_sensor_commands_read_dashboard() -> None:
+    class FakeNLU:
+        @staticmethod
+        def normalize(text: str) -> str:
+            return text.lower()
+
+        @staticmethod
+        def predict(text: str) -> dict:
+            return {
+                "intent": "UNKNOWN",
+                "method": "test",
+                "similarity": 0,
+                "margin": 0,
+                "accepted": False,
+            }
+
+    assistant = AutoAssistant(FakeNLU())
+    requests: list[str] = []
+
+    def fake_request(path: str, payload: dict[str, object] | None = None):
+        requests.append(path)
+        return {
+            "sensors": {
+                "temperature": 28.5,
+                "humidity": 75,
+            }
+        }
+
+    assistant.actions.request = fake_request
+
+    temperature = assistant.process("nhiệt độ hiện tại bao nhiêu")
+    humidity = assistant.process("độ ẩm hiện tại bao nhiêu")
+    summary = assistant.process("cho tôi thông tin cảm biến")
+
+    assert temperature["intent"] == "TEMPERATURE"
+    assert temperature["action"]["value"] == 28.5
+    assert temperature["execution"] == "sensor_read"
+
+    assert humidity["intent"] == "HUMIDITY"
+    assert humidity["action"]["value"] == 75
+    assert humidity["execution"] == "sensor_read"
+
+    assert summary["intent"] == "SENSORS_SUMMARY"
+    assert summary["action"]["temperature"] == 28.5
+    assert summary["action"]["humidity"] == 75
+    assert summary["execution"] == "sensor_read"
+    assert requests == ["/dashboard", "/dashboard", "/dashboard"]
