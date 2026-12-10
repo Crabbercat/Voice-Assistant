@@ -62,6 +62,18 @@
       "text": "Đã tắt quạt.",
       "description": "Xác nhận tắt quạt"
     },
+    "doors.opened": {
+      "path": "door/door_opened.wav",
+      "type": "static",
+      "text": "Đã mở cửa.",
+      "description": "Xác nhận mở cửa"
+    },
+    "doors.closed": {
+      "path": "door/door_closed.wav",
+      "type": "static",
+      "text": "Đã đóng cửa.",
+      "description": "Xác nhận đóng cửa"
+    },
     "devices.all_turned_on": {
       "path": "devices/all_turned_on.wav",
       "type": "static",

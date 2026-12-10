@@ -25,6 +25,8 @@ _TEXTS = {
     "lights.turned_off": "Đã tắt đèn.",
     "fans.turned_on": "Đã bật quạt.",
     "fans.turned_off": "Đã tắt quạt.",
+    "doors.opened": "Đã mở cửa.",
+    "doors.closed": "Đã đóng cửa.",
     "devices.all_turned_on": "Đã bật tất cả thiết bị.",
     "devices.all_turned_off": "Đã tắt tất cả thiết bị.",
     "common.action_success": "Đã thực hiện yêu cầu.",
@@ -210,7 +212,8 @@ def test_response_playback_is_serialized_and_idempotent(
         ("light", True, "lights.turned_on"),
         ("light_bed", False, "lights.turned_off"),
         ("fan", True, "fans.turned_on"),
-        ("door", False, "common.action_success"),
+        ("door", True, "doors.opened"),
+        ("door", False, "doors.closed"),
     ],
 )
 def test_device_response_mapping(
@@ -232,6 +235,29 @@ def test_device_response_mapping(
 
     assert player.played_keys == [expected_key]
     assert response.status == "played"
+
+
+@pytest.mark.parametrize(
+    ("response_key", "asset_path"),
+    [
+        ("doors.opened", "door/door_opened.wav"),
+        ("doors.closed", "door/door_closed.wav"),
+    ],
+)
+def test_door_static_recordings_are_registered_and_playable(
+    response_key: str,
+    asset_path: str,
+) -> None:
+    played_sample_rates: list[int] = []
+    player = StaticAudioPlayer(
+        playback=lambda _frames, sample_rate: played_sample_rates.append(
+            sample_rate
+        )
+    )
+
+    assert player.get_entry(response_key)["path"] == asset_path
+    assert player.play(response_key) == asset_path
+    assert played_sample_rates == [settings.AUDIO_SAMPLE_RATE]
 
 
 def test_failed_device_action_never_selects_success_clip(

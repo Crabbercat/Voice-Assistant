@@ -34,6 +34,8 @@ _STATIC_TEXT = {
     "lights.turned_off": "Đã tắt đèn.",
     "fans.turned_on": "Đã bật quạt.",
     "fans.turned_off": "Đã tắt quạt.",
+    "doors.opened": "Đã mở cửa.",
+    "doors.closed": "Đã đóng cửa.",
     "devices.all_turned_on": "Đã bật tất cả thiết bị.",
     "devices.all_turned_off": "Đã tắt tất cả thiết bị.",
     "sensors.unavailable": "Hiện tại chưa có dữ liệu cảm biến.",
@@ -189,6 +191,8 @@ class VoiceResponseService:
             response_key = "lights.turned_on" if is_on else "lights.turned_off"
         elif device_id == "fan":
             response_key = "fans.turned_on" if is_on else "fans.turned_off"
+        elif device_id == "door":
+            response_key = "doors.opened" if is_on else "doors.closed"
         else:
             response_key = "common.action_success"
 
