@@ -41,6 +41,10 @@ async def update_device_state(
     device_id: str,
     request: DeviceStateRequest,
     request_id: str | None = Header(default=None, alias="X-Request-ID"),
+    suppress_voice_response: bool = Header(
+        default=False,
+        alias="X-Suppress-Voice-Response",
+    ),
 ) -> dict[str, object] | JSONResponse:
     try:
         result = await asyncio.to_thread(
@@ -49,57 +53,79 @@ async def update_device_state(
             request.is_on,
         )
     except ValueError as error:
-        voice_response = await asyncio.to_thread(
-            voice_response_service.respond_to_device,
-            device_id,
-            request.is_on,
-            success=False,
-            request_id=request_id,
-            error=str(error),
-        )
+        voice_response = None
+        if not suppress_voice_response:
+            voice_response = await asyncio.to_thread(
+                voice_response_service.respond_to_device,
+                device_id,
+                request.is_on,
+                success=False,
+                request_id=request_id,
+                error=str(error),
+            )
         return JSONResponse(
             status_code=404,
             content={
                 "detail": str(error),
-                "voice_response": voice_response.model_dump(mode="json"),
+                "voice_response": (
+                    voice_response.model_dump(mode="json")
+                    if voice_response
+                    else None
+                ),
             },
         )
     except Exception:
         logger.exception("Device operation failed for %s", device_id)
-        voice_response = await asyncio.to_thread(
-            voice_response_service.respond_to_device,
-            device_id,
-            request.is_on,
-            success=False,
-            request_id=request_id,
-        )
+        voice_response = None
+        if not suppress_voice_response:
+            voice_response = await asyncio.to_thread(
+                voice_response_service.respond_to_device,
+                device_id,
+                request.is_on,
+                success=False,
+                request_id=request_id,
+            )
         return JSONResponse(
             status_code=500,
             content={
                 "detail": "Device operation failed.",
-                "voice_response": voice_response.model_dump(mode="json"),
+                "voice_response": (
+                    voice_response.model_dump(mode="json")
+                    if voice_response
+                    else None
+                ),
             },
         )
 
     succeeded = result.get("is_on") is request.is_on
-    voice_response = await asyncio.to_thread(
-        voice_response_service.respond_to_device,
-        device_id,
-        request.is_on,
-        success=succeeded,
-        request_id=request_id,
-        operation_result=result,
-    )
+    voice_response = None
+    if not suppress_voice_response:
+        voice_response = await asyncio.to_thread(
+            voice_response_service.respond_to_device,
+            device_id,
+            request.is_on,
+            success=succeeded,
+            request_id=request_id,
+            operation_result=result,
+        )
     if not succeeded:
         return JSONResponse(
             status_code=502,
             content={
                 "detail": "Device did not reach the requested state.",
                 "device": result,
-                "voice_response": voice_response.model_dump(mode="json"),
+                "voice_response": (
+                    voice_response.model_dump(mode="json")
+                    if voice_response
+                    else None
+                ),
             },
         )
     return {
         **result,
-        "voice_response": voice_response.model_dump(mode="json"),
+        "voice_response": (
+            voice_response.model_dump(mode="json")
+            if voice_response
+            else None
+        ),
     }

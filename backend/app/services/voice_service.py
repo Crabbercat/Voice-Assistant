@@ -531,6 +531,7 @@ class VoiceService:
                 speech_started = False
                 wake_frames.clear()
                 preroll_frames.clear()
+                self.response_service.play_static("common.im_listening")
                 continue
 
             if state != "LISTENING_COMMAND":

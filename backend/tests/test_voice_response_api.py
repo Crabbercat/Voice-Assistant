@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+import app.api.fan_routes as fan_route_module
 from app.core.config import settings
 from app.main import app
 from app.services.device_service import device_service
@@ -156,3 +157,67 @@ def test_mock_fan_speed_transition_returns_voice_response() -> None:
 
     reset = client.post("/devices/fan/speed", json={"level": 0})
     assert reset.status_code == 200
+
+
+def test_device_state_api_can_suppress_individual_voice_response(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        device_service,
+        "set_device_state",
+        lambda device_id, is_on: {"device_id": device_id, "is_on": is_on},
+    )
+    spoken_responses = []
+    monkeypatch.setattr(
+        voice_response_service,
+        "respond_to_device",
+        lambda *args, **kwargs: spoken_responses.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/devices/light/state",
+        json={"is_on": True},
+        headers={"X-Suppress-Voice-Response": "true"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["voice_response"] is None
+    assert spoken_responses == []
+
+
+def test_fan_speed_api_can_suppress_individual_voice_response(
+    monkeypatch,
+) -> None:
+    class FakeFan:
+        def __init__(self) -> None:
+            self.level = 0
+
+        def get_status(self) -> dict[str, int | bool]:
+            return {
+                "is_on": self.level > 0,
+                "speed_level": self.level,
+                "speed_percent": self.level * 33,
+            }
+
+        def set_level(self, level: int) -> None:
+            self.level = level
+
+    fan = FakeFan()
+    monkeypatch.setattr(fan_route_module, "get_fan", lambda: fan)
+    spoken_responses = []
+    monkeypatch.setattr(
+        voice_response_service,
+        "respond_to_device",
+        lambda *args, **kwargs: spoken_responses.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/devices/fan/speed",
+        json={"level": 2},
+        headers={"X-Suppress-Voice-Response": "true"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["voice_response"] is None
+    assert response.json()["speed_level"] == 2
+    assert spoken_responses == []

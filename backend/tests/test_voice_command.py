@@ -1,5 +1,8 @@
+import pytest
+
 from app.ai.command.normalizer import normalize_text
 from app.ai.command.processor import CommandProcessor
+import app.ai.smart_runtime.auto_action_manager as auto_module
 from app.ai.smart_runtime.auto_action_manager import AutoAssistant
 from app.core.config import Settings
 from pathlib import Path
@@ -183,7 +186,9 @@ def test_smart_voice_both_lights_commands_control_two_lights() -> None:
     ]
 
 
-def test_smart_voice_all_devices_excludes_door() -> None:
+def test_smart_voice_all_devices_excludes_door_and_plays_one_summary(
+    monkeypatch,
+) -> None:
     class FakeNLU:
         @staticmethod
         def normalize(text: str) -> str:
@@ -192,13 +197,34 @@ def test_smart_voice_all_devices_excludes_door() -> None:
     assistant = AutoAssistant(FakeNLU())
     assistant.actions.execute = True
     requests: list[tuple[str, dict[str, object]]] = []
+    events: list[tuple[str, object]] = []
+    bulk_calls: list[tuple[bool, list[dict[str, object]]]] = []
 
-    def fake_request(path: str, payload: dict[str, object] | None = None):
+    def fake_request(
+        path: str,
+        payload: dict[str, object] | None = None,
+        suppress_voice_response: bool = False,
+    ):
         requests.append((path, payload or {}))
+        events.append(("request", path))
+        assert suppress_voice_response is True
         if path == "/devices/fan/speed":
             return {"speed_level": payload["level"]}
         return {"is_on": payload["is_on"]}
 
+    def record_bulk_response(
+        *,
+        is_on: bool,
+        results: list[dict[str, object]],
+    ) -> None:
+        bulk_calls.append((is_on, results))
+        events.append(("bulk_response", is_on))
+
+    monkeypatch.setattr(
+        auto_module.voice_response_service,
+        "respond_to_bulk_operation",
+        record_bulk_response,
+    )
     assistant.actions.request = fake_request
 
     turned_on = assistant.process("bật tất cả thiết bị")
@@ -221,3 +247,73 @@ def test_smart_voice_all_devices_excludes_door() -> None:
         ("/devices/fan/speed", {"level": 0}),
     ]
     assert all("/door/" not in path for path, _ in requests)
+    assert [is_on for is_on, _ in bulk_calls] == [True, False]
+    assert all(
+        all(result["success"] for result in results)
+        for _, results in bulk_calls
+    )
+    assert events == [
+        ("request", "/devices/light/state"),
+        ("request", "/devices/light_bed/state"),
+        ("request", "/devices/fan/speed"),
+        ("bulk_response", True),
+        ("request", "/devices/light/state"),
+        ("request", "/devices/light_bed/state"),
+        ("request", "/devices/fan/speed"),
+        ("bulk_response", False),
+    ]
+
+
+def test_smart_voice_bulk_failure_waits_for_all_devices(monkeypatch) -> None:
+    class FakeNLU:
+        @staticmethod
+        def normalize(text: str) -> str:
+            return text
+
+    assistant = AutoAssistant(FakeNLU())
+    assistant.actions.execute = True
+    events: list[tuple[str, object]] = []
+    summary_results: list[dict[str, object]] = []
+
+    def fake_request(
+        path: str,
+        payload: dict[str, object] | None = None,
+        suppress_voice_response: bool = False,
+    ):
+        events.append(("request", path))
+        assert suppress_voice_response is True
+        if path == "/devices/light/state":
+            raise OSError("Light controller unavailable.")
+        if path == "/devices/fan/speed":
+            return {"speed_level": payload["level"]}
+        return {"is_on": payload["is_on"]}
+
+    def record_bulk_response(
+        *,
+        is_on: bool,
+        results: list[dict[str, object]],
+    ) -> None:
+        summary_results.extend(results)
+        events.append(("bulk_response", is_on))
+
+    monkeypatch.setattr(
+        auto_module.voice_response_service,
+        "respond_to_bulk_operation",
+        record_bulk_response,
+    )
+    assistant.actions.request = fake_request
+
+    with pytest.raises(RuntimeError, match="light.*Light controller unavailable"):
+        assistant.actions.set_all_devices(True)
+
+    assert events == [
+        ("request", "/devices/light/state"),
+        ("request", "/devices/light_bed/state"),
+        ("request", "/devices/fan/speed"),
+        ("bulk_response", True),
+    ]
+    assert [result["success"] for result in summary_results] == [
+        False,
+        True,
+        True,
+    ]

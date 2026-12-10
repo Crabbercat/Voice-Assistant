@@ -26,12 +26,17 @@ SensorRequest = Literal["temperature", "humidity", "summary"]
 _STATIC_TEXT = {
     "common.ready": "VietHome đã sẵn sàng.",
     "common.understood": "Tôi đã nhận được yêu cầu.",
+    "common.im_listening": "Dạ em đang nghe đây ạ.",
     "common.action_success": "Đã thực hiện yêu cầu.",
     "common.action_failed": "Xin lỗi, tôi chưa thể thực hiện yêu cầu.",
     "common.device_unavailable": "Thiết bị hiện không khả dụng.",
     "common.partial_success": "Một số thiết bị chưa thể thực hiện yêu cầu.",
     "lights.turned_on": "Đã bật đèn.",
     "lights.turned_off": "Đã tắt đèn.",
+    "lights.bedroom_on": "Đã bật đèn ngủ.",
+    "lights.bedroom_off": "Đã tắt đèn ngủ.",
+    "lights.livingroom_on": "Đã bật đèn phòng khách.",
+    "lights.livingroom_off": "Đã tắt đèn phòng khách.",
     "fans.turned_on": "Đã bật quạt.",
     "fans.turned_off": "Đã tắt quạt.",
     "doors.opened": "Đã mở cửa.",
@@ -187,8 +192,14 @@ class VoiceResponseService:
                 if isinstance(error, str) and "not found" in error.lower()
                 else "common.action_failed"
             )
-        elif device_id in {"light", "light_bed"}:
-            response_key = "lights.turned_on" if is_on else "lights.turned_off"
+        elif device_id == "light":
+            response_key = (
+                "lights.livingroom_on" if is_on else "lights.livingroom_off"
+            )
+        elif device_id == "light_bed":
+            response_key = (
+                "lights.bedroom_on" if is_on else "lights.bedroom_off"
+            )
         elif device_id == "fan":
             response_key = "fans.turned_on" if is_on else "fans.turned_off"
         elif device_id == "door":

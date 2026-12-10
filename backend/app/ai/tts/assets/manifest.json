@@ -14,6 +14,12 @@
       "text": "Tôi đã nhận được yêu cầu.",
       "description": "Xác nhận đã nhận yêu cầu"
     },
+    "common.im_listening": {
+      "path": "common/im_listening.wav",
+      "type": "static",
+      "text": "Dạ em đang nghe đây ạ.",
+      "description": "Phản hồi khi trợ lý nhận diện wake word"
+    },
     "common.action_success": {
       "path": "common/action_success.wav",
       "type": "static",
@@ -49,6 +55,30 @@
       "type": "static",
       "text": "Đã tắt đèn.",
       "description": "Xác nhận tắt đèn"
+    },
+    "lights.bedroom_on": {
+      "path": "lights/bedroom_on.wav",
+      "type": "static",
+      "text": "Đã bật đèn ngủ.",
+      "description": "Xác nhận bật đèn ngủ"
+    },
+    "lights.bedroom_off": {
+      "path": "lights/bedroom_off.wav",
+      "type": "static",
+      "text": "Đã tắt đèn ngủ.",
+      "description": "Xác nhận tắt đèn ngủ"
+    },
+    "lights.livingroom_on": {
+      "path": "lights/livingroom_on.wav",
+      "type": "static",
+      "text": "Đã bật đèn phòng khách.",
+      "description": "Xác nhận bật đèn phòng khách"
+    },
+    "lights.livingroom_off": {
+      "path": "lights/livingroom_off.wav",
+      "type": "static",
+      "text": "Đã tắt đèn phòng khách.",
+      "description": "Xác nhận tắt đèn phòng khách"
     },
     "fans.turned_on": {
       "path": "fans/turned_on.wav",

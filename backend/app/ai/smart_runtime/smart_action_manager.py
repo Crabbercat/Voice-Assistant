@@ -82,16 +82,20 @@ class ActionManager:
             "light_bed": False
         }
 
-    def request(self, path, payload=None):
+    def request(self, path, payload=None, suppress_voice_response=False):
         data = None
 
         if payload is not None:
             data = json.dumps(payload).encode("utf-8")
 
+        headers = {"Content-Type": "application/json"}
+        if suppress_voice_response:
+            headers["X-Suppress-Voice-Response"] = "true"
+
         request = Request(
             BASE_URL + path,
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method="POST" if payload is not None else "GET"
         )
 

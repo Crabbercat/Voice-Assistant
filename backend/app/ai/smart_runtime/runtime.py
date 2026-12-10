@@ -7,6 +7,7 @@ from app.services.smart_voice_history import (
     classify_result,
     utc_now
 )
+from app.ai.tts.service import voice_response_service
 from .auto_action_manager import AutoAssistant, DIRECT_INTENTS
 import json
 import time
@@ -888,11 +889,15 @@ def capture_loop():
                     ).strip()
 
                     if text == WAKE_WORD:
-                        switch_session(
+                        session_started = switch_session(
                             True,
                             sid,
                             "Wake word detected"
                         )
+                        if session_started:
+                            voice_response_service.play_static(
+                                "common.im_listening"
+                            )
 
                 continue
 

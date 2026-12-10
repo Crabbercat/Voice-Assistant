@@ -53,25 +53,71 @@ DIRECT_INTENTS.update({
 class AutoActions(ActionManager):
     def set_all_devices(self, is_on):
         if self.execute:
-            light_result = self.request(
-                "/devices/light/state",
-                {"is_on": is_on}
-            )
-            bed_light_result = self.request(
-                "/devices/light_bed/state",
-                {"is_on": is_on}
-            )
-            fan_result = self.request(
-                "/devices/fan/speed",
-                {"level": 2 if is_on else 0}
-            )
+            expected_fan_level = 2 if is_on else 0
+            operations = [
+                (
+                    "light",
+                    "/devices/light/state",
+                    {"is_on": is_on},
+                ),
+                (
+                    "light_bed",
+                    "/devices/light_bed/state",
+                    {"is_on": is_on},
+                ),
+                (
+                    "fan",
+                    "/devices/fan/speed",
+                    {"level": expected_fan_level},
+                ),
+            ]
+            results = []
+            for device_id, path, payload in operations:
+                try:
+                    result = self.request(
+                        path,
+                        payload,
+                        suppress_voice_response=True,
+                    )
+                    succeeded = (
+                        result.get("speed_level") == expected_fan_level
+                        if device_id == "fan"
+                        else result.get("is_on") is is_on
+                    )
+                    results.append(
+                        {
+                            "device_id": device_id,
+                            "success": succeeded,
+                            "device": result,
+                            "error": None
+                            if succeeded
+                            else "Device did not reach the requested state.",
+                        }
+                    )
+                except Exception as error:
+                    results.append(
+                        {
+                            "device_id": device_id,
+                            "success": False,
+                            "device": None,
+                            "error": str(error),
+                        }
+                    )
 
-            if (
-                light_result.get("is_on") is not is_on
-                or bed_light_result.get("is_on") is not is_on
-                or fan_result.get("speed_level") != (2 if is_on else 0)
-            ):
-                raise RuntimeError("One or more system devices mismatch")
+            voice_response_service.respond_to_bulk_operation(
+                is_on=is_on,
+                results=results,
+            )
+            if not all(result["success"] for result in results):
+                failures = [
+                    f"{result['device_id']}: {result['error']}"
+                    for result in results
+                    if not result["success"]
+                ]
+                raise RuntimeError(
+                    "One or more system devices failed: "
+                    + "; ".join(failures)
+                )
 
         return {
             "device": "all_devices",

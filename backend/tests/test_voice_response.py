@@ -21,8 +21,13 @@ _TEXTS = {
     "common.action_failed": "Xin lỗi, tôi chưa thể thực hiện yêu cầu.",
     "common.device_unavailable": "Thiết bị hiện không khả dụng.",
     "common.partial_success": "Một số thiết bị chưa thể thực hiện yêu cầu.",
+    "common.im_listening": "Dạ em đang nghe đây ạ.",
     "lights.turned_on": "Đã bật đèn.",
     "lights.turned_off": "Đã tắt đèn.",
+    "lights.bedroom_on": "Đã bật đèn ngủ.",
+    "lights.bedroom_off": "Đã tắt đèn ngủ.",
+    "lights.livingroom_on": "Đã bật đèn phòng khách.",
+    "lights.livingroom_off": "Đã tắt đèn phòng khách.",
     "fans.turned_on": "Đã bật quạt.",
     "fans.turned_off": "Đã tắt quạt.",
     "doors.opened": "Đã mở cửa.",
@@ -209,8 +214,10 @@ def test_response_playback_is_serialized_and_idempotent(
 @pytest.mark.parametrize(
     ("device_id", "is_on", "expected_key"),
     [
-        ("light", True, "lights.turned_on"),
-        ("light_bed", False, "lights.turned_off"),
+        ("light", True, "lights.livingroom_on"),
+        ("light", False, "lights.livingroom_off"),
+        ("light_bed", True, "lights.bedroom_on"),
+        ("light_bed", False, "lights.bedroom_off"),
         ("fan", True, "fans.turned_on"),
         ("door", True, "doors.opened"),
         ("door", False, "doors.closed"),
@@ -240,6 +247,11 @@ def test_device_response_mapping(
 @pytest.mark.parametrize(
     ("response_key", "asset_path"),
     [
+    ("common.im_listening", "common/im_listening.wav"),
+    ("lights.bedroom_on", "lights/bedroom_on.wav"),
+    ("lights.bedroom_off", "lights/bedroom_off.wav"),
+    ("lights.livingroom_on", "lights/livingroom_on.wav"),
+    ("lights.livingroom_off", "lights/livingroom_off.wav"),
         ("doors.opened", "door/door_opened.wav"),
         ("doors.closed", "door/door_closed.wav"),
     ],

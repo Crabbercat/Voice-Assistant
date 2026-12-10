@@ -180,6 +180,12 @@ def test_live_voice_command_executes_through_device_service(monkeypatch) -> None
     service, device_service, recognizer = _make_service(
         "Turn on the living room light"
     )
+    wake_responses: list[str] = []
+    monkeypatch.setattr(
+        service.response_service,
+        "play_static",
+        lambda response_key: wake_responses.append(response_key),
+    )
     try:
         started = service.start()
         assert started["state"] == "WAITING_WAKE_WORD"
@@ -193,6 +199,7 @@ def test_live_voice_command_executes_through_device_service(monkeypatch) -> None
         assert history[0]["device_id"] == "light"
         assert history[0]["execution_status"] == "succeeded"
         assert device_service.calls == [("light", True)]
+        assert wake_responses == ["common.im_listening"]
         assert recognizer.transcription_count == 2
 
         debug_entries = service.get_debug_log()
@@ -218,6 +225,41 @@ def test_live_voice_command_executes_through_device_service(monkeypatch) -> None
     assert stopped_status["audio_rms"] == 0.0
     assert stopped_status["audio_peak"] == 0.0
     assert recognizer.loaded is False
+
+
+def test_live_wake_word_plays_listening_acknowledgement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "VOICE_ENABLED", True)
+    monkeypatch.setattr(settings, "WAKE_WORDS", "hey berry")
+    monkeypatch.setattr(settings, "WAKE_CHUNK_SECONDS", 3.0)
+    monkeypatch.setattr(settings, "AUDIO_BLOCK_SECONDS", 0.25)
+    monkeypatch.setattr(settings, "AUDIO_SAMPLE_RATE", 16000)
+    monkeypatch.setattr(settings, "WAKE_DETECTION_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr(settings, "WAKE_WORD_COOLDOWN_SECONDS", 0.0)
+
+    capture = FakeCapture(
+        [array("f", [0.002] * 4000) for _ in range(12)]
+    )
+    service = VoiceService(
+        speech_recognizer=FakeRecognizer(""),
+        capture_factory=lambda: capture,
+    )
+    response_keys: list[str] = []
+    monkeypatch.setattr(
+        service.response_service,
+        "play_static",
+        lambda response_key: response_keys.append(response_key),
+    )
+
+    try:
+        service.start()
+        deadline = time.monotonic() + 2
+        while not response_keys and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert response_keys == ["common.im_listening"]
+    finally:
+        service.stop()
 
 
 def test_live_voice_negation_never_executes(monkeypatch) -> None:

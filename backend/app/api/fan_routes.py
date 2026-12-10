@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.ai.tts.service import voice_response_service
@@ -33,7 +33,13 @@ def get_speed():
 
 
 @router.post("/speed")
-def set_speed(data: FanSpeedRequest):
+def set_speed(
+    data: FanSpeedRequest,
+    suppress_voice_response: bool = Header(
+        default=False,
+        alias="X-Suppress-Voice-Response",
+    ),
+):
     fan = get_fan()
     was_on = bool(fan.get_status().get("is_on"))
     set_level = getattr(fan, "set_level", None)
@@ -42,23 +48,27 @@ def set_speed(data: FanSpeedRequest):
     try:
         set_level(data.level)
     except Exception as error:
-        response = voice_response_service.respond_to_device(
-            "fan",
-            data.level > 0,
-            success=False,
-            error=str(error),
-        )
+        response = None
+        if not suppress_voice_response:
+            response = voice_response_service.respond_to_device(
+                "fan",
+                data.level > 0,
+                success=False,
+                error=str(error),
+            )
         raise HTTPException(
             status_code=503,
             detail={
                 "message": "Fan operation failed.",
-                "voice_response": response.model_dump(mode="json"),
+                "voice_response": (
+                    response.model_dump(mode="json") if response else None
+                ),
             },
         ) from error
     status = fan.get_status()
     is_on = bool(status.get("is_on"))
     response = None
-    if was_on != is_on:
+    if was_on != is_on and not suppress_voice_response:
         response = voice_response_service.respond_to_device(
             "fan",
             is_on,
