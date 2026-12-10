@@ -383,55 +383,45 @@ def test_sensor_service_failure_is_returned_as_structured_response(
     assert response.data == {"sensor": "temperature"}
 
 
-def test_local_tts_selects_and_reuses_vietnamese_voice() -> None:
-    class FakeEngine:
+def test_piper_tts_provider_is_loaded_once_and_synthesizes(monkeypatch) -> None:
+    class FakeVoice:
         def __init__(self) -> None:
-            self.properties: dict[str, object] = {}
-            self.spoken: list[str] = []
-            self.voices = [
-                SimpleNamespace(id="en-US", name="English", languages=["en-US"]),
-                SimpleNamespace(id="vi-VN", name="Vietnamese", languages=["vi-VN"]),
-            ]
+            self.texts: list[str] = []
 
-        def getProperty(self, name: str) -> object:
-            return self.voices if name == "voices" else self.properties.get(name)
+        def synthesize_wav(
+            self,
+            text: str,
+            wav_file: object,
+            syn_config: object | None = None,
+        ) -> None:
+            self.texts.append(text)
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(16000)
+            wav_file.writeframes(b"\0\0" * 160)
 
-        def setProperty(self, name: str, value: object) -> None:
-            self.properties[name] = value
-
-        def say(self, text: str) -> None:
-            self.spoken.append(text)
-
-        def runAndWait(self) -> None:
-            return None
-
-    engine = FakeEngine()
+    voice = FakeVoice()
     factory_calls = 0
 
-    def create_engine() -> FakeEngine:
+    def create_engine() -> FakeVoice:
         nonlocal factory_calls
         factory_calls += 1
-        return engine
+        return voice
 
-    provider = LocalVietnameseTTS(engine_factory=create_engine)
+    import sounddevice
+
+    monkeypatch.setattr(sounddevice, "play", lambda *args, **kwargs: None)
+    provider = LocalVietnameseTTS(
+        engine_factory=create_engine,
+        model_path="test-model.onnx",
+        config_path="test-model.onnx.json",
+    )
 
     assert provider.check_available() is True
     provider.speak("Nhiệt độ hiện tại là 28 độ C.")
     provider.speak("Độ ẩm hiện tại là 75 phần trăm.")
-    assert engine.properties["voice"] == "vi-VN"
     assert factory_calls == 1
-    assert len(engine.spoken) == 2
-
-
-def test_local_tts_does_not_fall_back_to_english_voice() -> None:
-    class EnglishEngine:
-        def getProperty(self, name: str) -> object:
-            return [SimpleNamespace(id="en-US", name="English", languages=["en-US"])]
-
-        def setProperty(self, name: str, value: object) -> None:
-            return None
-
-    provider = LocalVietnameseTTS(engine_factory=EnglishEngine)
-
-    with pytest.raises(TTSUnavailableError, match="No Vietnamese voice"):
-        provider.check_available()
+    assert voice.texts == [
+        "Nhiệt độ hiện tại là 28 độ C.",
+        "Độ ẩm hiện tại là 75 phần trăm.",
+    ]

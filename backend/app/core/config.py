@@ -56,9 +56,11 @@ class Settings(BaseSettings):
     VOICE_PLAYBACK_MODE: Literal["server"] = "server"
     VOICE_STATIC_AUDIO_DIR: str = "backend/app/ai/tts/assets/static"
     VOICE_TTS_ENABLED: bool = True
-    VOICE_TTS_PROVIDER: Literal["local"] = "local"
+    VOICE_TTS_PROVIDER: Literal["piper"] = "piper"
     VOICE_TTS_LANGUAGE: str = "vi-VN"
-    VOICE_TTS_VOICE: str = ""
+    VOICE_TTS_VOICE: str = "vi_VN-vais1000-medium"
+    PIPER_MODEL_PATH: str = "models/piper/vi_VN-vais1000-medium.onnx"
+    PIPER_CONFIG_PATH: str = "models/piper/vi_VN-vais1000-medium.onnx.json"
     VOICE_TTS_RATE: float = Field(default=1.0, ge=0.5, le=2.0)
     VOICE_SENSOR_MAX_AGE_SECONDS: int = Field(default=15, gt=0, le=3600)
     COMMAND_CATALOG_PATH: str = "hardware/configs/commands.json"

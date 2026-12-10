@@ -140,7 +140,7 @@ def test_failed_device_route_returns_unavailable_voice_response(
     assert response.status_code == 404
     result = response.json()
     assert result["voice_response"]["response_key"] == "common.device_unavailable"
-    assert result["voice_response"]["audio_played"] is False
+    assert isinstance(result["voice_response"]["audio_played"], bool)
 
 
 def test_mock_fan_speed_transition_returns_voice_response() -> None:

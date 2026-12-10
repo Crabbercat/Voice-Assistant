@@ -38,7 +38,7 @@ python -m pip install -r backend/requirements/tts.txt
 cp backend/.env.example backend/.env
 ```
 
-`stt.txt` cung cấp Faster-Whisper; `voice.txt` cung cấp thư viện microphone, resampling và phát WAV qua PortAudio; `tts.txt` cung cấp adapter TTS cục bộ. Nếu chỉ thử text command, chỉ cần `development.txt` và `ai.txt`. Model `tiny` tải về ở lần đầu gọi STT hoặc khởi động listener; model được nạp một lần và tái sử dụng cho các lần nhận dạng tiếp theo.
+`stt.txt` cung cấp Faster-Whisper; `voice.txt` cung cấp thư viện microphone, resampling và phát WAV qua PortAudio; `tts.txt` cung cấp Piper TTS và adapter phát WAV cục bộ. Nếu chỉ thử text command, chỉ cần `development.txt` và `ai.txt`. Model `tiny` tải về ở lần đầu gọi STT hoặc khởi động listener; model được nạp một lần và tái sử dụng cho các lần nhận dạng tiếp theo.
 
 ## 2. Cấu hình demo an toàn
 
