@@ -27,6 +27,7 @@ _STATIC_TEXT = {
     "common.ready": "VietHome đã sẵn sàng.",
     "common.understood": "Tôi đã nhận được yêu cầu.",
     "common.im_listening": "Dạ em đang nghe đây ạ.",
+    "common.goodbye": "Tạm biệt, hẹn gặp lại.",
     "common.action_success": "Đã thực hiện yêu cầu.",
     "common.action_failed": "Xin lỗi, tôi chưa thể thực hiện yêu cầu.",
     "common.device_unavailable": "Thiết bị hiện không khả dụng.",

@@ -56,7 +56,26 @@ SLEEP_WORDS = {
     "trợ lý nghĩ đi",
     "trợ lý nghỉ ngơi đi",
     "trợ lý dừng nghe",
-    "trợ lý thôi nghe nhé"
+    "trợ lý thôi nghe nhé",
+    "trợ lý nghỉ nhé",
+    "em nghỉ đi",
+    "nghỉ ngơi đi",
+    "ngừng nghe đi",
+    "dừng nghe đi",
+    "thôi nghe nhé",
+    "tạm biệt",
+    "tạm biệt nhé",
+    "tạm biệt nha",
+    "chào tạm biệt",
+    "chào nhé",
+    "hẹn gặp lại",
+    "bye",
+    "goodbye",
+    "kết thúc phiên",
+    "kết thúc đi",
+    "tắt trợ lý",
+    "đi ngủ đi",
+    "ngủ đi nhé"
 }
 
 WAKE_WORDS = {

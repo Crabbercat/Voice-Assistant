@@ -20,6 +20,12 @@
       "text": "Dạ em đang nghe đây ạ.",
       "description": "Phản hồi khi trợ lý nhận diện wake word"
     },
+    "common.goodbye": {
+      "path": "common/goodbye.wav",
+      "type": "static",
+      "text": "Tạm biệt, hẹn gặp lại.",
+      "description": "Phản hồi khi trợ lý kết thúc phiên nghe"
+    },
     "common.action_success": {
       "path": "common/action_success.wav",
       "type": "static",

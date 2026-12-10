@@ -9,6 +9,7 @@ from app.services.smart_voice_history import (
 )
 from app.ai.tts.service import voice_response_service
 from .auto_action_manager import AutoAssistant, DIRECT_INTENTS
+from .fusion_policy import SLEEP_WORDS
 import json
 import time
 import queue
@@ -84,14 +85,6 @@ MAX_COMMAND_BLOCKS = math.ceil(
 VOSK_PATH = "models/vosk/vosk-model-small-vn-0.4"
 
 WAKE_WORD = "trợ lý ơi"
-
-SLEEP_WORDS = {
-    "nghỉ đi",
-    "trợ lý nghỉ đi",
-    "ngừng nghe",
-    "dừng nghe",
-    "tạm biệt trợ lý"
-}
 
 ACTIONS = {
     "FAN_ON": "Turn on fan",
@@ -552,13 +545,6 @@ def drain(q):
 def ai_worker():
     current_sid = None
 
-    sleep_words = SLEEP_WORDS | {
-        "trợ lý nghĩ đi",
-        "trợ lý nghỉ ngơi đi",
-        "trợ lý dừng nghe",
-        "trợ lý thôi nghe nhé"
-    }
-
     while not stop_event.is_set():
         try:
             sid, queued_at, audio = jobs.get(
@@ -635,15 +621,26 @@ def ai_worker():
                 event.setdefault("reason", "EMPTY_TRANSCRIPT")
                 continue
 
-            if text in sleep_words:
+            if text in SLEEP_WORDS:
                 event = None
                 assistant.reset()
 
-                switch_session(
+                session_ended = switch_session(
                     False,
                     sid,
                     "Session ended"
                 )
+                if session_ended:
+                    response = voice_response_service.play_static(
+                        "common.goodbye"
+                    )
+                    write_model_log("runtime", {
+                        "event": "sleep_acknowledgement",
+                        "transcript": text,
+                        "status": response.status,
+                        "audio_played": response.audio_played,
+                        "error": response.error,
+                    })
 
                 continue
 

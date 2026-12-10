@@ -2,7 +2,7 @@
 
 The backend owns audio playback (`VOICE_PLAYBACK_MODE=server`). Static
 recordings belong under `assets/static/`; the manifest is
-`assets/manifest.json`. All 21 manifest keys currently have matching WAV
+`assets/manifest.json`. All 22 manifest keys currently have matching WAV
 files in the required format. Keep the stable response keys and relative
 paths; do not add silent or generated placeholder files as recordings.
 
@@ -11,6 +11,7 @@ paths; do not add silent or generated placeholder files as recordings.
 - `common/ready.wav` — “VietHome đã sẵn sàng.”
 - `common/understood.wav` — “Tôi đã nhận được yêu cầu.”
 - `common/im_listening.wav` — “Dạ em đang nghe đây ạ.”
+- `common/goodbye.wav` — “Tạm biệt, hẹn gặp lại.”
 - `common/action_success.wav` — “Đã thực hiện yêu cầu.”
 - `common/action_failed.wav` — “Xin lỗi, tôi chưa thể thực hiện yêu cầu.”
 - `common/device_unavailable.wav` — “Thiết bị hiện không khả dụng.”
