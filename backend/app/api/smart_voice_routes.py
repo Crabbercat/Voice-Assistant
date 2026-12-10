@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -14,6 +16,10 @@ router = APIRouter(
     prefix="/api/smart-voice",
     tags=["Smart Voice Assistant"]
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+MODEL_LOG_DIR = PROJECT_ROOT / "tools" / "logs"
+LOG_CATEGORIES = {"stt", "nlu", "runtime"}
 
 
 @router.get("/status")
@@ -77,3 +83,39 @@ async def statistics(
         get_statistics,
         days
     )
+
+
+@router.get("/logs/{category}")
+async def model_logs(
+    category: str,
+    limit: int = Query(default=100, ge=1, le=500),
+):
+    if category not in LOG_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail="Category phải là stt, nlu hoặc runtime.",
+        )
+
+    def read_logs() -> list[dict]:
+        log_path = MODEL_LOG_DIR / f"smart_voice-{category}.jsonl"
+        if not log_path.is_file():
+            return []
+
+        entries: list[dict] = []
+        with log_path.open("r", encoding="utf-8") as log_file:
+            lines = log_file.readlines()[-limit:]
+
+        for line in lines:
+            try:
+                entry = json.loads(line)
+                if isinstance(entry, dict):
+                    entries.append(entry)
+            except json.JSONDecodeError:
+                continue
+
+        entries.sort(
+            key=lambda item: str(item.get("timestamp", "")),
+        )
+        return entries
+
+    return await asyncio.to_thread(read_logs)

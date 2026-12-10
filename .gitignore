@@ -53,6 +53,7 @@ __pycache__/
 *.tmp
 *.part
 *.backup
+tools/logs/*.jsonl
 *.before_*.py
 /frontend/.dart_tool/
 /frontend/build/

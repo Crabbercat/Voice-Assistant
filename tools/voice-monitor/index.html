@@ -122,6 +122,16 @@
       .toolbar { flex-wrap: wrap; }
       .toolbar input { flex-basis: 100%; }
     }
+    .log-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .log-tabs button.active {
+      background: #51d39b;
+      color: #07120e;
+    }
   </style>
 </head>
 <body>
@@ -133,7 +143,7 @@
   <section class="panel" aria-label="Kết nối backend">
     <h2>Kết nối</h2>
     <div class="toolbar">
-      <input id="backend-url" type="url" value="http://192.168.1.116:8000"
+      <input id="backend-url" type="url" value=""
              aria-label="Backend URL" spellcheck="false">
       <button id="connect-button" type="button">Kết nối</button>
     </div>
@@ -178,13 +188,18 @@
   <section class="panel" aria-label="Transcript gần nhất">
     <h2>Transcript gần nhất</h2>
     <div id="last-transcript" class="transcript">Chưa nhận dạng câu lệnh nào.</div>
-    <p class="hint">Mức mic cập nhật trực tiếp. Transcript lệnh xuất hiện sau khi người nói dừng; không lưu hoặc phát audio.</p>
+    <p class="hint">Giao diện đọc trực tiếp log Smart Voice từ backend; có thể kết nối bằng địa chỉ LAN của server.</p>
   </section>
 
   <section class="panel" aria-label="Các lần STT thử nhận dạng">
-    <h2>Các lần STT thử nhận dạng</h2>
+    <h2>Log mô hình nhận dạng</h2>
+    <div class="log-tabs" aria-label="Lọc log mô hình">
+      <button type="button" class="active" data-category="stt">STT</button>
+      <button type="button" data-category="nlu">NLU + action</button>
+      <button type="button" data-category="runtime">Runtime</button>
+    </div>
     <div id="diagnostic-log"><p class="empty">Đang chờ listener kiểm tra âm thanh...</p></div>
-    <p class="hint">Wake window là các đoạn âm thanh chồng lấp được STT kiểm tra liên tục; văn bản có thể lặp hoặc rỗng. Lệnh hoàn chỉnh được ghi riêng trong lịch sử bên dưới.</p>
+    <p class="hint">Chọn STT để xem Zipformer/Vosk/fusion, NLU + action để xem intent/câu lệnh, hoặc Runtime để xem khởi động/lỗi.</p>
   </section>
 
   <section class="panel" aria-label="Lịch sử nhận dạng">
@@ -208,8 +223,9 @@
     const audioMeterFill = document.querySelector("#audio-meter-fill");
     const diagnosticLog = document.querySelector("#diagnostic-log");
     const historyList = document.querySelector("#history");
+    let activeCategory = "stt";
     let backendUrl = localStorage.getItem("viethome-voice-monitor-backend")
-      || urlInput.value;
+      || window.location.origin;
     let refreshing = false;
 
     urlInput.value = backendUrl;
@@ -238,7 +254,7 @@
       if (!Array.isArray(entries) || entries.length === 0) {
         const empty = document.createElement("p");
         empty.className = "empty";
-        empty.textContent = "Chưa có bản ghi. Hãy gọi wake word rồi nói câu lệnh.";
+        empty.textContent = "Chưa có bản ghi Smart Voice.";
         historyList.append(empty);
         return;
       }
@@ -246,34 +262,34 @@
       for (const entry of entries) {
         const article = document.createElement("article");
         article.className = "entry";
-
         const transcript = document.createElement("p");
         transcript.className = "entry-text";
-        transcript.textContent = entry.recognized_text || "(Không nhận dạng được câu nói)";
-
+        transcript.textContent = entry.final_text || "(Không có transcript)";
         const details = document.createElement("div");
         details.className = "entry-meta";
-        const target = entry.target || entry.device_id || "—";
-        const intent = entry.intent || "Không xác định";
-        const action = entry.action || "—";
-        const decision = entry.accepted
-          ? "Đã nhận lệnh"
-          : `Từ chối: ${entry.reason || "không xác định"}`;
-        const outcome = entry.execution_status || "—";
-        details.textContent = `${formatTime(entry.timestamp)} · ${intent} · ${action} · ${target} · ${decision} · ${outcome}`;
-
+        details.textContent = [
+          formatTime(entry.timestamp),
+          `Zipformer: ${entry.zipformer_text || "—"}`,
+          `Vosk: ${entry.vosk_text || "—"}`,
+          `Fusion: ${entry.fusion_method || "—"}`,
+          `Intent: ${entry.intent || "—"}`,
+          `Device: ${entry.device || "—"}`,
+          `Trạng thái: ${entry.status || "—"}`,
+          entry.reason ? `Lý do: ${entry.reason}` : null,
+          `STT: ${entry.stt_ms == null ? "—" : `${entry.stt_ms} ms`}`,
+          `Tổng: ${entry.total_ms == null ? "—" : `${entry.total_ms} ms`}`,
+        ].filter(Boolean).join(" · ");
         article.append(transcript, details);
         historyList.append(article);
       }
     }
 
-    function renderDiagnostics(entries, unavailableMessage) {
+    function renderLogs(entries) {
       diagnosticLog.replaceChildren();
       if (!Array.isArray(entries) || entries.length === 0) {
         const empty = document.createElement("p");
         empty.className = "empty";
-        empty.textContent = unavailableMessage
-          || "Chưa có lần nhận dạng. Hãy bật listener để bắt đầu theo dõi.";
+        empty.textContent = "Chưa có log trong nhóm này.";
         diagnosticLog.append(empty);
         return;
       }
@@ -281,33 +297,51 @@
       for (const entry of entries) {
         const article = document.createElement("article");
         article.className = "entry";
-
         const transcript = document.createElement("p");
         transcript.className = "entry-text";
-        transcript.textContent = entry.text || "(Không nhận dạng được chữ trong đoạn này)";
-
-        const stage = entry.stage === "wake_window"
-          ? (entry.wake_detected ? "Wake word khớp" : "Đang dò wake word")
-          : entry.stage === "wake_window_error"
-            ? "Lỗi nhận dạng wake window"
-            : "Kết quả câu lệnh";
-        const metrics = [
-          entry.rms == null ? null : `RMS ${Number(entry.rms).toFixed(4)}`,
-          entry.peak == null ? null : `Peak ${Number(entry.peak).toFixed(4)}`,
-          entry.duration_seconds == null
-            ? null
-            : `${Number(entry.duration_seconds).toFixed(2)} giây`,
-        ].filter(Boolean);
         const details = document.createElement("div");
         details.className = "entry-meta";
-        details.textContent = [
-          formatTime(entry.timestamp),
-          stage,
-          ...metrics,
-          entry.language || null,
-          entry.error || null,
-        ].filter(Boolean).join(" · ");
-
+        if (activeCategory === "stt") {
+          transcript.textContent =
+            entry.final_text
+            || entry.zipformer_text
+            || entry.vosk_text
+            || entry.reason
+            || `(STT: ${entry.event || "—"})`;
+          details.textContent = [
+            formatTime(entry.timestamp),
+            `Sự kiện: ${entry.event || "—"}`,
+            entry.zipformer_text != null ? `Zipformer: ${entry.zipformer_text}` : null,
+            entry.vosk_text != null ? `Vosk: ${entry.vosk_text}` : null,
+            entry.vosk_confidence != null ? `Vosk confidence: ${entry.vosk_confidence}` : null,
+            entry.method ? `Fusion: ${entry.method}` : null,
+            entry.reason ? `Lý do: ${entry.reason}` : null,
+            entry.zipformer_ms != null ? `Zipformer: ${entry.zipformer_ms} ms` : null,
+            entry.vosk_ms != null ? `Vosk: ${entry.vosk_ms} ms` : null,
+            entry.audio_peak != null ? `Peak: ${entry.audio_peak}` : null,
+            entry.clipping_percent != null ? `Clipping: ${entry.clipping_percent}%` : null,
+          ].filter(Boolean).join(" · ");
+        } else if (activeCategory === "nlu") {
+          const result = entry.result || {};
+          transcript.textContent = entry.text || "(Không có text NLU)";
+          details.textContent = [
+            formatTime(entry.timestamp),
+            `Intent: ${result.intent || "—"}`,
+            `Accepted: ${result.accepted === true ? "đúng" : "không"}`,
+            `Source: ${result.source || "—"}`,
+            `NLU/action: ${entry.nlu_action_ms == null ? "—" : `${entry.nlu_action_ms} ms`}`,
+            result.reason ? `Lý do: ${result.reason}` : null,
+          ].filter(Boolean).join(" · ");
+        } else {
+          transcript.textContent = entry.event || "Runtime";
+          details.textContent = [
+            formatTime(entry.timestamp),
+            entry.microphone ? `Microphone: ${entry.microphone}` : null,
+            entry.stt_model ? `STT: ${entry.stt_model}` : null,
+            entry.execution ? `Execution: ${entry.execution}` : null,
+            entry.error ? `Lỗi: ${entry.error}` : null,
+          ].filter(Boolean).join(" · ");
+        }
         article.append(transcript, details);
         diagnosticLog.append(article);
       }
@@ -320,25 +354,21 @@
       connectionMessage.textContent = "Đang lấy trạng thái...";
       try {
         const base = apiBase();
-        const [statusResponse, historyResponse, debugResponse] = await Promise.all([
-          fetch(`${base}/api/voice/status`, { cache: "no-store" }),
-          fetch(`${base}/api/voice/history?limit=50`, { cache: "no-store" }),
-          fetch(`${base}/api/voice/debug?limit=80`, { cache: "no-store" }),
+        const [statusResponse, historyResponse, logResponse] = await Promise.all([
+          fetch(`${base}/api/smart-voice/status`, { cache: "no-store" }),
+          fetch(`${base}/api/smart-voice/history?limit=50`, { cache: "no-store" }),
+          fetch(`${base}/api/smart-voice/logs/${activeCategory}?limit=100`, { cache: "no-store" }),
         ]);
-        if (!statusResponse.ok || !historyResponse.ok) {
-          throw new Error(`Backend trả HTTP ${statusResponse.status}/${historyResponse.status}`);
+        if (!statusResponse.ok || !historyResponse.ok || !logResponse.ok) {
+          throw new Error(
+            `Backend trả HTTP ${statusResponse.status}/${historyResponse.status}/${logResponse.status}`
+          );
         }
-
-        const [status, entries, debugEntries] = await Promise.all([
+        const [status, entries, logEntries] = await Promise.all([
           statusResponse.json(),
           historyResponse.json(),
-          debugResponse.ok ? debugResponse.json() : Promise.resolve(null),
+          logResponse.json(),
         ]);
-        const debugUnavailableMessage = debugResponse.ok
-          ? null
-          : debugResponse.status === 404
-            ? "Backend chưa hỗ trợ log STT chi tiết. Hãy cập nhật backend rồi khởi động lại."
-            : `Không lấy được log STT chi tiết: HTTP ${debugResponse.status}.`;
 
         setValue(
           listenerState,
@@ -346,34 +376,15 @@
           status.running ? "good" : "warn",
         );
         setValue(listenerPhase, status.state || "—");
-        setValue(
-          microphone,
-          status.microphone_available
-            ? (status.microphone || "Sẵn sàng")
-            : "Không khả dụng",
-          status.microphone_available ? "good" : "warn",
-        );
-        setValue(
-          modelState,
-          status.model_loaded ? "Đã nạp" : "Chưa nạp",
-          status.model_loaded ? "good" : "warn",
-        );
-        setValue(wakeWord, status.wake_word || "—");
-        const rms = Number(status.audio_rms || 0);
-        const peak = Number(status.audio_peak || 0);
-        const threshold = Number(status.audio_threshold || 0);
-        audioLevel.textContent = `RMS ${rms.toFixed(4)} · Peak ${peak.toFixed(4)} · ngưỡng ${threshold.toFixed(4)}`;
-        const meterMaximum = 0.03;
-        const meterValue = Math.min(meterMaximum, Math.max(0, rms));
-        audioMeter.setAttribute("aria-valuenow", meterValue.toFixed(5));
-        audioMeterFill.style.width = `${(meterValue / meterMaximum) * 100}%`;
-        listenerError.hidden = !status.last_error;
-        listenerError.textContent = status.last_error || "";
-        lastTranscript.textContent = status.last_transcript || "Chưa nhận dạng câu lệnh nào.";
-        renderDiagnostics(
-          debugEntries,
-          debugUnavailableMessage,
-        );
+        setValue(microphone, "Thuộc cấu hình Smart Voice", "good");
+        setValue(modelState, status.engine || "Vosk + Zipformer");
+        setValue(wakeWord, "trợ lý ơi");
+        listenerError.hidden = true;
+        audioLevel.textContent = "Xem Peak/Clipping trong log STT";
+        audioMeterFill.style.width = "0";
+        lastTranscript.textContent =
+          entries[0]?.final_text || "Chưa nhận dạng câu lệnh nào.";
+        renderLogs(logEntries);
         renderHistory(entries);
         connectionMessage.textContent = `Đang kết nối ${base} · cập nhật ${new Date().toLocaleTimeString()}`;
         connectionMessage.className = "hint good";
@@ -390,6 +401,16 @@
       backendUrl = urlInput.value.trim();
       localStorage.setItem("viethome-voice-monitor-backend", backendUrl);
       refresh();
+    });
+
+    document.querySelectorAll(".log-tabs button").forEach((button) => {
+      button.addEventListener("click", () => {
+        activeCategory = button.dataset.category;
+        document.querySelectorAll(".log-tabs button").forEach((item) => {
+          item.classList.toggle("active", item === button);
+        });
+        refresh();
+      });
     });
 
     refresh();
