@@ -3,229 +3,284 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VietHome Voice Monitor</title>
+  <title>VietHome - Voice Log</title>
   <style>
     :root {
       color-scheme: dark;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #0b1220;
-      color: #e5edf8;
+      --bg: #09111f;
+      --panel: #111d30;
+      --panel-2: #0d1727;
+      --line: #293a55;
+      --text: #edf4ff;
+      --muted: #9dafc7;
+      --green: #55d59a;
+      --blue: #54a8ff;
+      --yellow: #f1c75b;
+      --red: #ff8585;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      max-width: 1000px;
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .shell {
+      width: min(1100px, calc(100% - 24px));
       margin: 0 auto;
-      padding: 24px 16px 48px;
+      padding: 18px 0 32px;
     }
 
-    h1 { margin: 0 0 6px; font-size: 1.6rem; }
-    h2 { margin: 0 0 14px; font-size: 1.1rem; }
-    p { color: #9fb0c9; }
-
-    .panel {
-      margin-top: 16px;
-      padding: 18px;
-      border: 1px solid #263650;
-      border-radius: 12px;
-      background: #121d30;
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
     }
 
-    .toolbar {
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--yellow);
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .status-dot.good { background: var(--green); }
+    .status-dot.bad { background: var(--red); }
+
+    .connection {
       display: flex;
       gap: 8px;
-      margin-top: 16px;
+      margin-bottom: 12px;
+    }
+
+    input,
+    button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--text);
     }
 
     input {
       min-width: 0;
       flex: 1;
-      padding: 10px 12px;
-      border: 1px solid #405574;
-      border-radius: 8px;
-      background: #0b1220;
-      color: inherit;
+      padding: 9px 11px;
     }
 
     button {
-      padding: 10px 14px;
-      border: 0;
-      border-radius: 8px;
-      background: #1687d9;
-      color: white;
-      font-weight: 650;
+      padding: 9px 12px;
       cursor: pointer;
     }
 
-    button:disabled { opacity: 0.55; cursor: wait; }
-
-    .status-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
+    button.active {
+      border-color: var(--blue);
+      background: #173456;
     }
 
-    .status-item {
-      padding: 12px;
-      border-radius: 9px;
-      background: #0b1220;
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
     }
 
-    .label {
-      display: block;
-      margin-bottom: 5px;
-      color: #8fa3bf;
-      font-size: 0.8rem;
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .latest {
+      margin-bottom: 12px;
+      padding: 16px;
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+      background: var(--panel);
     }
 
-    .value { font-weight: 650; overflow-wrap: anywhere; }
-    .good { color: #51d39b; }
-    .bad { color: #ff7777; }
-    .warn { color: #ffc96b; }
+    .latest-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
 
-    .transcript {
-      min-height: 48px;
-      color: #fff;
-      font-size: 1.15rem;
+    .latest-text {
+      margin-top: 5px;
+      font-size: 1.2rem;
+      font-weight: 700;
       overflow-wrap: anywhere;
     }
 
-    .hint { margin-bottom: 0; font-size: 0.9rem; }
-    .error { color: #ff9a9a; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 0;
+    }
+
+    .category-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .log-list,
+    .history-list {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      overflow: hidden;
+    }
 
     .entry {
-      padding: 13px 0;
-      border-top: 1px solid #263650;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
     }
 
-    .entry:first-child { border-top: 0; padding-top: 0; }
-    .entry-text { margin: 0 0 8px; color: #fff; font-size: 1.05rem; }
-    .entry-meta { color: #9fb0c9; font-size: 0.85rem; line-height: 1.6; }
-    .empty { color: #9fb0c9; }
-    .audio-meter {
-      height: 10px;
-      margin-top: 9px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: #263650;
-    }
-    .audio-meter-fill {
-      width: 0;
-      height: 100%;
-      border-radius: inherit;
-      background: #51d39b;
-      transition: width 120ms linear;
-    }
+    .entry:last-child { border-bottom: 0; }
 
-    @media (max-width: 520px) {
-      .toolbar { flex-wrap: wrap; }
-      .toolbar input { flex-basis: 100%; }
-    }
-    .log-tabs {
+    .entry-head {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 5px;
     }
-    .log-tabs button.active {
-      background: #51d39b;
-      color: #07120e;
+
+    .entry-text {
+      min-width: 0;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .entry-time {
+      flex: none;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    .tag {
+      color: var(--text);
+    }
+
+    .tag.accepted { color: var(--green); }
+    .tag.rejected { color: var(--yellow); }
+    .tag.failed { color: var(--red); }
+
+    .empty {
+      padding: 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      header,
+      .entry-head,
+      .toolbar { align-items: flex-start; flex-direction: column; }
+
+      .connection { flex-direction: column; }
+      .tabs button { flex: 1; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>VietHome — Voice Monitor</h1>
-    <p>Theo dõi các lần STT thử nhận dạng, mức tín hiệu microphone và câu lệnh cuối cùng.</p>
-  </header>
+  <main class="shell">
+    <header>
+      <h1>VietHome Voice Log</h1>
+      <div class="status-line">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="connection-status">Chưa kết nối</span>
+      </div>
+    </header>
 
-  <section class="panel" aria-label="Kết nối backend">
-    <h2>Kết nối</h2>
-    <div class="toolbar">
-      <input id="backend-url" type="url" value=""
-             aria-label="Backend URL" spellcheck="false">
+    <div class="connection">
+      <input id="backend-url" type="url" aria-label="Backend URL" spellcheck="false">
       <button id="connect-button" type="button">Kết nối</button>
     </div>
-    <p id="connection-message" class="hint">Đang kết nối...</p>
-  </section>
 
-  <section class="panel" aria-label="Trạng thái listener">
-    <h2>Trạng thái STT</h2>
-    <div class="status-grid">
-      <div class="status-item">
-        <span class="label">Listener</span>
-        <span id="listener-state" class="value">Đang tải...</span>
+    <nav class="tabs" aria-label="Chế độ hiển thị">
+      <button type="button" class="active" data-view="live">Nhận dạng trực tiếp</button>
+      <button type="button" data-view="history">Lịch sử</button>
+    </nav>
+
+    <section id="live-view" class="view active">
+      <div class="latest">
+        <div class="latest-label">Câu lệnh gần nhất</div>
+        <div id="latest-text" class="latest-text">Chưa có dữ liệu</div>
       </div>
-      <div class="status-item">
-        <span class="label">Trạng thái xử lý</span>
-        <span id="listener-phase" class="value">—</span>
-      </div>
-      <div class="status-item">
-        <span class="label">Microphone</span>
-        <span id="microphone" class="value">—</span>
-      </div>
-      <div class="status-item">
-        <span class="label">Whisper model</span>
-        <span id="model-state" class="value">—</span>
-      </div>
-      <div class="status-item">
-        <span class="label">Wake word</span>
-        <span id="wake-word" class="value">—</span>
-      </div>
-      <div class="status-item">
-        <span class="label">Tín hiệu microphone</span>
-        <span id="audio-level" class="value">RMS — · Peak —</span>
-        <div class="audio-meter" role="meter" aria-label="Mức RMS microphone"
-             aria-valuemin="0" aria-valuemax="0.03" aria-valuenow="0">
-          <div id="audio-meter-fill" class="audio-meter-fill"></div>
+
+      <div class="toolbar">
+        <div class="category-tabs" aria-label="Loại log">
+          <button type="button" class="active" data-category="stt">STT</button>
+          <button type="button" data-category="nlu">NLU / Hành động</button>
+          <button type="button" data-category="runtime">Runtime</button>
         </div>
+        <span id="update-time" class="muted">Chưa cập nhật</span>
       </div>
-    </div>
-    <p id="listener-error" class="hint error" hidden></p>
-  </section>
 
-  <section class="panel" aria-label="Transcript gần nhất">
-    <h2>Transcript gần nhất</h2>
-    <div id="last-transcript" class="transcript">Chưa nhận dạng câu lệnh nào.</div>
-    <p class="hint">Giao diện đọc trực tiếp log Smart Voice từ backend; có thể kết nối bằng địa chỉ LAN của server.</p>
-  </section>
+      <div id="live-log" class="log-list">
+        <div class="empty">Đang chờ log...</div>
+      </div>
+    </section>
 
-  <section class="panel" aria-label="Các lần STT thử nhận dạng">
-    <h2>Log mô hình nhận dạng</h2>
-    <div class="log-tabs" aria-label="Lọc log mô hình">
-      <button type="button" class="active" data-category="stt">STT</button>
-      <button type="button" data-category="nlu">NLU + action</button>
-      <button type="button" data-category="runtime">Runtime</button>
-    </div>
-    <div id="diagnostic-log"><p class="empty">Đang chờ listener kiểm tra âm thanh...</p></div>
-    <p class="hint">Chọn STT để xem Zipformer/Vosk/fusion, NLU + action để xem intent/câu lệnh, hoặc Runtime để xem khởi động/lỗi.</p>
-  </section>
-
-  <section class="panel" aria-label="Lịch sử nhận dạng">
-    <h2>Lịch sử nhận dạng</h2>
-    <div id="history"><p class="empty">Chưa có bản ghi.</p></div>
-  </section>
+    <section id="history-view" class="view">
+      <div class="toolbar">
+        <strong>Lịch sử nhận dạng</strong>
+        <span id="history-count" class="muted">0 bản ghi</span>
+      </div>
+      <div id="history-log" class="history-list">
+        <div class="empty">Chưa có lịch sử</div>
+      </div>
+    </section>
+  </main>
 
   <script>
     const urlInput = document.querySelector("#backend-url");
     const connectButton = document.querySelector("#connect-button");
-    const connectionMessage = document.querySelector("#connection-message");
-    const listenerState = document.querySelector("#listener-state");
-    const listenerPhase = document.querySelector("#listener-phase");
-    const microphone = document.querySelector("#microphone");
-    const modelState = document.querySelector("#model-state");
-    const wakeWord = document.querySelector("#wake-word");
-    const listenerError = document.querySelector("#listener-error");
-    const lastTranscript = document.querySelector("#last-transcript");
-    const audioLevel = document.querySelector("#audio-level");
-    const audioMeter = document.querySelector(".audio-meter");
-    const audioMeterFill = document.querySelector("#audio-meter-fill");
-    const diagnosticLog = document.querySelector("#diagnostic-log");
-    const historyList = document.querySelector("#history");
-    let activeCategory = "stt";
-    let backendUrl = localStorage.getItem("viethome-voice-monitor-backend")
+    const connectionStatus = document.querySelector("#connection-status");
+    const statusDot = document.querySelector("#status-dot");
+    const latestText = document.querySelector("#latest-text");
+    const liveLog = document.querySelector("#live-log");
+    const historyLog = document.querySelector("#history-log");
+    const historyCount = document.querySelector("#history-count");
+    const updateTime = document.querySelector("#update-time");
+
+    let backendUrl = localStorage.getItem("viethome-voice-log-backend")
       || window.location.origin;
+    let category = "stt";
+    let activeView = "live";
     let refreshing = false;
 
     urlInput.value = backendUrl;
@@ -238,112 +293,134 @@
       return parsed.href.replace(/\/+$/, "");
     }
 
-    function setValue(element, value, className) {
-      element.textContent = value;
-      element.className = `value ${className || ""}`.trim();
-    }
-
     function formatTime(value) {
-      if (!value) return "Không có thời gian";
+      if (!value) return "Không rõ thời gian";
       const date = new Date(value);
-      return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString("vi-VN");
     }
 
-    function renderHistory(entries) {
-      historyList.replaceChildren();
-      if (!Array.isArray(entries) || entries.length === 0) {
-        const empty = document.createElement("p");
+    function makeEntry(title, details) {
+      const article = document.createElement("article");
+      article.className = "entry";
+
+      const head = document.createElement("div");
+      head.className = "entry-head";
+
+      const text = document.createElement("div");
+      text.className = "entry-text";
+      text.textContent = title;
+
+      const time = document.createElement("div");
+      time.className = "entry-time";
+      time.textContent = formatTime(details.timestamp);
+
+      head.append(text, time);
+
+      const detailList = document.createElement("div");
+      detailList.className = "details";
+      for (const detail of details.items) {
+        if (!detail || detail.value == null || detail.value === "") continue;
+        const span = document.createElement("span");
+        span.textContent = `${detail.label}: ${detail.value}`;
+        if (detail.tag) span.className = `tag ${detail.tag}`;
+        detailList.append(span);
+      }
+
+      article.append(head, detailList);
+      return article;
+    }
+
+    function renderLive(entries) {
+      liveLog.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = "Chưa có bản ghi Smart Voice.";
-        historyList.append(empty);
+        empty.textContent = "Chưa có log trong nhóm này";
+        liveLog.append(empty);
         return;
       }
 
-      for (const entry of entries) {
-        const article = document.createElement("article");
-        article.className = "entry";
-        const transcript = document.createElement("p");
-        transcript.className = "entry-text";
-        transcript.textContent = entry.final_text || "(Không có transcript)";
-        const details = document.createElement("div");
-        details.className = "entry-meta";
-        details.textContent = [
-          formatTime(entry.timestamp),
-          `Zipformer: ${entry.zipformer_text || "—"}`,
-          `Vosk: ${entry.vosk_text || "—"}`,
-          `Fusion: ${entry.fusion_method || "—"}`,
-          `Intent: ${entry.intent || "—"}`,
-          `Device: ${entry.device || "—"}`,
-          `Trạng thái: ${entry.status || "—"}`,
-          entry.reason ? `Lý do: ${entry.reason}` : null,
-          `STT: ${entry.stt_ms == null ? "—" : `${entry.stt_ms} ms`}`,
-          `Tổng: ${entry.total_ms == null ? "—" : `${entry.total_ms} ms`}`,
-        ].filter(Boolean).join(" · ");
-        article.append(transcript, details);
-        historyList.append(article);
-      }
-    }
-
-    function renderLogs(entries) {
-      diagnosticLog.replaceChildren();
-      if (!Array.isArray(entries) || entries.length === 0) {
-        const empty = document.createElement("p");
-        empty.className = "empty";
-        empty.textContent = "Chưa có log trong nhóm này.";
-        diagnosticLog.append(empty);
-        return;
-      }
-
-      for (const entry of entries) {
-        const article = document.createElement("article");
-        article.className = "entry";
-        const transcript = document.createElement("p");
-        transcript.className = "entry-text";
-        const details = document.createElement("div");
-        details.className = "entry-meta";
-        if (activeCategory === "stt") {
-          transcript.textContent =
+      for (const entry of [...entries].reverse()) {
+        if (category === "stt") {
+          const title =
             entry.final_text
             || entry.zipformer_text
             || entry.vosk_text
             || entry.reason
-            || `(STT: ${entry.event || "—"})`;
-          details.textContent = [
-            formatTime(entry.timestamp),
-            `Sự kiện: ${entry.event || "—"}`,
-            entry.zipformer_text != null ? `Zipformer: ${entry.zipformer_text}` : null,
-            entry.vosk_text != null ? `Vosk: ${entry.vosk_text}` : null,
-            entry.vosk_confidence != null ? `Vosk confidence: ${entry.vosk_confidence}` : null,
-            entry.method ? `Fusion: ${entry.method}` : null,
-            entry.reason ? `Lý do: ${entry.reason}` : null,
-            entry.zipformer_ms != null ? `Zipformer: ${entry.zipformer_ms} ms` : null,
-            entry.vosk_ms != null ? `Vosk: ${entry.vosk_ms} ms` : null,
-            entry.audio_peak != null ? `Peak: ${entry.audio_peak}` : null,
-            entry.clipping_percent != null ? `Clipping: ${entry.clipping_percent}%` : null,
-          ].filter(Boolean).join(" · ");
-        } else if (activeCategory === "nlu") {
+            || `STT: ${entry.event || "—"}`;
+          liveLog.append(makeEntry(title, {
+            timestamp: entry.timestamp,
+            items: [
+              { label: "Zipformer", value: entry.zipformer_text },
+              { label: "Vosk", value: entry.vosk_text },
+              { label: "Confidence", value: entry.vosk_confidence },
+              { label: "Fusion", value: entry.method },
+              { label: "Zipformer ms", value: entry.zipformer_ms },
+              { label: "Vosk ms", value: entry.vosk_ms },
+              { label: "Peak", value: entry.audio_peak },
+              { label: "Clipping", value: entry.clipping_percent == null ? null : `${entry.clipping_percent}%` },
+              { label: "Lý do", value: entry.reason },
+            ],
+          }));
+        } else if (category === "nlu") {
           const result = entry.result || {};
-          transcript.textContent = entry.text || "(Không có text NLU)";
-          details.textContent = [
-            formatTime(entry.timestamp),
-            `Intent: ${result.intent || "—"}`,
-            `Accepted: ${result.accepted === true ? "đúng" : "không"}`,
-            `Source: ${result.source || "—"}`,
-            `NLU/action: ${entry.nlu_action_ms == null ? "—" : `${entry.nlu_action_ms} ms`}`,
-            result.reason ? `Lý do: ${result.reason}` : null,
-          ].filter(Boolean).join(" · ");
+          liveLog.append(makeEntry(entry.text || "(Không có text NLU)", {
+            timestamp: entry.timestamp,
+            items: [
+              { label: "Intent", value: result.intent },
+              { label: "Accepted", value: result.accepted == null ? null : (result.accepted ? "Có" : "Không") },
+              { label: "Source", value: result.source },
+              { label: "NLU/action", value: entry.nlu_action_ms == null ? null : `${entry.nlu_action_ms} ms` },
+              { label: "Lý do", value: result.reason },
+            ],
+          }));
         } else {
-          transcript.textContent = entry.event || "Runtime";
-          details.textContent = [
-            formatTime(entry.timestamp),
-            entry.microphone ? `Microphone: ${entry.microphone}` : null,
-            entry.stt_model ? `STT: ${entry.stt_model}` : null,
-            entry.execution ? `Execution: ${entry.execution}` : null,
-            entry.error ? `Lỗi: ${entry.error}` : null,
-          ].filter(Boolean).join(" · ");
+          liveLog.append(makeEntry(entry.event || "Runtime", {
+            timestamp: entry.timestamp,
+            items: [
+              { label: "STT", value: entry.stt_model },
+              { label: "Microphone", value: entry.microphone },
+              { label: "Execution", value: entry.execution },
+              { label: "Lỗi", value: entry.error },
+            ],
+          }));
         }
-        article.append(transcript, details);
-        diagnosticLog.append(article);
+      }
+    }
+
+    function renderHistory(entries) {
+      historyLog.replaceChildren();
+      historyCount.textContent = `${entries.length} bản ghi`;
+      if (!entries.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Chưa có lịch sử Smart Voice";
+        historyLog.append(empty);
+        return;
+      }
+
+      for (const entry of entries) {
+        const status = entry.status || "—";
+        const tag =
+          ["executed", "sensor_read"].includes(status)
+            ? "accepted"
+            : ["rejected", "not_executed"].includes(status)
+              ? "rejected"
+              : "failed";
+        historyLog.append(makeEntry(entry.final_text || "(Không có transcript)", {
+          timestamp: entry.timestamp,
+          items: [
+            { label: "Zipformer", value: entry.zipformer_text },
+            { label: "Vosk", value: entry.vosk_text },
+            { label: "Fusion", value: entry.fusion_method },
+            { label: "Intent", value: entry.intent },
+            { label: "Thiết bị", value: entry.device },
+            { label: "Trạng thái", value: status, tag },
+            { label: "Lý do", value: entry.reason },
+            { label: "STT", value: entry.stt_ms == null ? null : `${entry.stt_ms} ms` },
+            { label: "Tổng", value: entry.total_ms == null ? null : `${entry.total_ms} ms` },
+          ],
+        }));
       }
     }
 
@@ -351,46 +428,43 @@
       if (refreshing) return;
       refreshing = true;
       connectButton.disabled = true;
-      connectionMessage.textContent = "Đang lấy trạng thái...";
       try {
         const base = apiBase();
-        const [statusResponse, historyResponse, logResponse] = await Promise.all([
+        const [statusResponse, logResponse, historyResponse] = await Promise.all([
           fetch(`${base}/api/smart-voice/status`, { cache: "no-store" }),
+          fetch(`${base}/api/smart-voice/logs/${category}?limit=100`, { cache: "no-store" }),
           fetch(`${base}/api/smart-voice/history?limit=50`, { cache: "no-store" }),
-          fetch(`${base}/api/smart-voice/logs/${activeCategory}?limit=100`, { cache: "no-store" }),
-        ]);
-        if (!statusResponse.ok || !historyResponse.ok || !logResponse.ok) {
-          throw new Error(
-            `Backend trả HTTP ${statusResponse.status}/${historyResponse.status}/${logResponse.status}`
-          );
-        }
-        const [status, entries, logEntries] = await Promise.all([
-          statusResponse.json(),
-          historyResponse.json(),
-          logResponse.json(),
         ]);
 
-        setValue(
-          listenerState,
-          status.running ? "Đang chạy" : "Đã dừng",
-          status.running ? "good" : "warn",
-        );
-        setValue(listenerPhase, status.state || "—");
-        setValue(microphone, "Thuộc cấu hình Smart Voice", "good");
-        setValue(modelState, status.engine || "Vosk + Zipformer");
-        setValue(wakeWord, "trợ lý ơi");
-        listenerError.hidden = true;
-        audioLevel.textContent = "Xem Peak/Clipping trong log STT";
-        audioMeterFill.style.width = "0";
-        lastTranscript.textContent =
-          entries[0]?.final_text || "Chưa nhận dạng câu lệnh nào.";
-        renderLogs(logEntries);
-        renderHistory(entries);
-        connectionMessage.textContent = `Đang kết nối ${base} · cập nhật ${new Date().toLocaleTimeString()}`;
-        connectionMessage.className = "hint good";
+        if (!statusResponse.ok || !logResponse.ok || !historyResponse.ok) {
+          throw new Error(
+            `HTTP ${statusResponse.status}/${logResponse.status}/${historyResponse.status}`
+          );
+        }
+
+        const [status, logs, history] = await Promise.all([
+          statusResponse.json(),
+          logResponse.json(),
+          historyResponse.json(),
+        ]);
+
+        statusDot.className = `status-dot ${status.running ? "good" : "bad"}`;
+        connectionStatus.textContent = status.running
+          ? "Đang nhận dạng"
+          : "Smart Voice đang dừng";
+
+        latestText.textContent =
+          history[0]?.final_text
+          || logs.filter((entry) => entry.final_text).at(-1)?.final_text
+          || "Chưa có dữ liệu";
+
+        renderLive(logs);
+        renderHistory(history);
+        updateTime.textContent = `Cập nhật ${new Date().toLocaleTimeString("vi-VN")}`;
       } catch (error) {
-        connectionMessage.textContent = `Không kết nối được: ${error.message}. Kiểm tra IP backend, mạng và CORS.`;
-        connectionMessage.className = "hint error";
+        statusDot.className = "status-dot bad";
+        connectionStatus.textContent = "Không kết nối";
+        updateTime.textContent = error.message;
       } finally {
         refreshing = false;
         connectButton.disabled = false;
@@ -399,16 +473,28 @@
 
     connectButton.addEventListener("click", () => {
       backendUrl = urlInput.value.trim();
-      localStorage.setItem("viethome-voice-monitor-backend", backendUrl);
+      localStorage.setItem("viethome-voice-log-backend", backendUrl);
       refresh();
     });
 
-    document.querySelectorAll(".log-tabs button").forEach((button) => {
+    document.querySelectorAll(".tabs button").forEach((button) => {
       button.addEventListener("click", () => {
-        activeCategory = button.dataset.category;
-        document.querySelectorAll(".log-tabs button").forEach((item) => {
-          item.classList.toggle("active", item === button);
-        });
+        activeView = button.dataset.view;
+        document.querySelectorAll(".tabs button").forEach((item) =>
+          item.classList.toggle("active", item === button)
+        );
+        document.querySelectorAll(".view").forEach((view) =>
+          view.classList.toggle("active", view.id === `${activeView}-view`)
+        );
+      });
+    });
+
+    document.querySelectorAll(".category-tabs button").forEach((button) => {
+      button.addEventListener("click", () => {
+        category = button.dataset.category;
+        document.querySelectorAll(".category-tabs button").forEach((item) =>
+          item.classList.toggle("active", item === button)
+        );
         refresh();
       });
     });

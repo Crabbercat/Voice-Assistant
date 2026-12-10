@@ -1,5 +1,8 @@
 from app.ai.command.normalizer import normalize_text
 from app.ai.command.processor import CommandProcessor
+from app.ai.smart_runtime.auto_action_manager import AutoAssistant
+from app.core.config import Settings
+from pathlib import Path
 
 
 def test_normalize_vietnamese_text() -> None:
@@ -39,3 +42,46 @@ def test_english_negation_is_rejected_before_matching() -> None:
 
     assert result["accepted"] is False
     assert result["reason"] == "NEGATION_DETECTED"
+
+
+def test_local_env_enables_smart_voice_execution() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    settings = Settings(_env_file=project_root / "backend" / ".env")
+
+    assert settings.SMART_VOICE_DRY_RUN is False
+    assert settings.MOCK_HARDWARE is True
+
+
+def test_smart_voice_direct_command_calls_device_when_execution_is_enabled() -> None:
+    class FakeNLU:
+        @staticmethod
+        def normalize(text: str) -> str:
+            return text
+
+        @staticmethod
+        def predict(text: str) -> dict:
+            return {
+                "intent": "UNKNOWN",
+                "method": "test",
+                "similarity": 0,
+                "margin": 0,
+                "accepted": False,
+            }
+
+    assistant = AutoAssistant(FakeNLU())
+    assistant.actions.execute = True
+    requests: list[tuple[str, dict[str, object]]] = []
+
+    def fake_request(path: str, payload: dict[str, object] | None = None):
+        requests.append((path, payload or {}))
+        if path == "/devices/fan/speed":
+            return {"speed_level": payload["level"]} if payload else {"speed_level": 2}
+        return {"is_on": payload["is_on"]}
+
+    assistant.actions.request = fake_request
+    result = assistant.process("bật quạt cấp ba")
+
+    assert result["execution"] == "executed"
+    assert requests == [
+        ("/devices/fan/speed", {"level": 3}),
+    ]
