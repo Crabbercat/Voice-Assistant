@@ -146,3 +146,38 @@ def test_smart_voice_direct_sensor_commands_read_dashboard() -> None:
     assert summary["execution"] == "sensor_read"
     assert requests == ["/dashboard", "/dashboard", "/dashboard"]
     assert spoken_sensors == ["temperature", "humidity", "summary"]
+
+
+def test_smart_voice_both_lights_commands_control_two_lights() -> None:
+    class FakeNLU:
+        @staticmethod
+        def normalize(text: str) -> str:
+            return text
+
+    assistant = AutoAssistant(FakeNLU())
+    assistant.actions.execute = True
+    requests: list[tuple[str, dict[str, object]]] = []
+
+    def fake_request(path: str, payload: dict[str, object] | None = None):
+        requests.append((path, payload or {}))
+        return {"is_on": payload["is_on"]}
+
+    assistant.actions.request = fake_request
+
+    turned_on = assistant.process("bật cả hai đèn")
+    turned_off = assistant.process("tắt cả hai đèn")
+
+    assert turned_on["intent"] == "ALL_LIGHTS_ON"
+    assert turned_on["action"]["devices"] == ["light", "light_bed"]
+    assert turned_on["execution"] == "executed"
+
+    assert turned_off["intent"] == "ALL_LIGHTS_OFF"
+    assert turned_off["action"]["is_on"] is False
+    assert turned_off["execution"] == "executed"
+
+    assert requests == [
+        ("/devices/light/state", {"is_on": True}),
+        ("/devices/light_bed/state", {"is_on": True}),
+        ("/devices/light/state", {"is_on": False}),
+        ("/devices/light_bed/state", {"is_on": False}),
+    ]

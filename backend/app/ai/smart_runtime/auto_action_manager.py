@@ -12,6 +12,10 @@ DIRECT_INTENTS = {
     "tắt đèn phòng ngủ": "BED_LIGHT_OFF",
     "bật đèn ngủ": "BED_LIGHT_ON",
     "tắt đèn ngủ": "BED_LIGHT_OFF",
+    "bật cả hai": "ALL_LIGHTS_ON",
+    "bật cả hai đèn": "ALL_LIGHTS_ON",
+    "tắt cả hai": "ALL_LIGHTS_OFF",
+    "tắt cả hai đèn": "ALL_LIGHTS_OFF",
     "quạt cấp một": "FAN_LEVEL_1",
     "quạt cấp hai": "FAN_LEVEL_2",
     "quạt cấp ba": "FAN_LEVEL_3",
@@ -42,6 +46,29 @@ DIRECT_INTENTS.update({
 
 
 class AutoActions(ActionManager):
+    def set_both_lights(self, is_on):
+        if self.execute:
+            light_result = self.request(
+                "/devices/light/state",
+                {"is_on": is_on}
+            )
+            bed_light_result = self.request(
+                "/devices/light_bed/state",
+                {"is_on": is_on}
+            )
+
+            if (
+                light_result.get("is_on") is not is_on
+                or bed_light_result.get("is_on") is not is_on
+            ):
+                raise RuntimeError("One or both light states mismatch")
+
+        return {
+            "device": "lights",
+            "devices": ["light", "light_bed"],
+            "is_on": is_on,
+        }
+
     def set_door(self, is_open):
         if self.execute:
             result = self.request(
@@ -59,6 +86,12 @@ class AutoActions(ActionManager):
         }
 
     def run(self, intent):
+        if intent == "ALL_LIGHTS_ON":
+            return self.set_both_lights(True)
+
+        if intent == "ALL_LIGHTS_OFF":
+            return self.set_both_lights(False)
+
         if intent == "SENSORS_SUMMARY":
             dashboard = self.request("/dashboard")
             sensors = dashboard.get("sensors", {})

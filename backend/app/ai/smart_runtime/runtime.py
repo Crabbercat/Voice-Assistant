@@ -101,6 +101,8 @@ ACTIONS = {
     "LIGHT_OFF": "Turn off living room light",
     "BED_LIGHT_ON": "Turn on bedroom light",
     "BED_LIGHT_OFF": "Turn off bedroom light",
+    "ALL_LIGHTS_ON": "Turn on both lights",
+    "ALL_LIGHTS_OFF": "Turn off both lights",
     "TEMPERATURE": "Read temperature",
     "HUMIDITY": "Read humidity"
 }
@@ -217,7 +219,11 @@ DIRECT_COMMANDS = {
     "bật đèn phòng khách": "LIGHT_ON",
     "tắt đèn phòng khách": "LIGHT_OFF",
     "bật đèn phòng ngủ": "BED_LIGHT_ON",
-    "tắt đèn phòng ngủ": "BED_LIGHT_OFF"
+    "tắt đèn phòng ngủ": "BED_LIGHT_OFF",
+    "bật cả hai": "ALL_LIGHTS_ON",
+    "bật cả hai đèn": "ALL_LIGHTS_ON",
+    "tắt cả hai": "ALL_LIGHTS_OFF",
+    "tắt cả hai đèn": "ALL_LIGHTS_OFF"
 }
 
 DIRECT_COMMANDS.update(DIRECT_INTENTS)
