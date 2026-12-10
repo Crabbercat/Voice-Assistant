@@ -105,6 +105,14 @@ def test_smart_voice_direct_sensor_commands_read_dashboard() -> None:
 
     assistant = AutoAssistant(FakeNLU())
     requests: list[str] = []
+    spoken_sensors: list[str] = []
+
+    import app.ai.smart_runtime.auto_action_manager as auto_module
+
+    original_speak = auto_module.voice_response_service.respond_to_sensor
+    auto_module.voice_response_service.respond_to_sensor = (
+        lambda sensor: spoken_sensors.append(sensor)
+    )
 
     def fake_request(path: str, payload: dict[str, object] | None = None):
         requests.append(path)
@@ -117,9 +125,12 @@ def test_smart_voice_direct_sensor_commands_read_dashboard() -> None:
 
     assistant.actions.request = fake_request
 
-    temperature = assistant.process("nhiệt độ hiện tại bao nhiêu")
-    humidity = assistant.process("độ ẩm hiện tại bao nhiêu")
-    summary = assistant.process("cho tôi thông tin cảm biến")
+    try:
+        temperature = assistant.process("nhiệt độ hiện tại bao nhiêu")
+        humidity = assistant.process("độ ẩm hiện tại bao nhiêu")
+        summary = assistant.process("cho tôi thông tin cảm biến")
+    finally:
+        auto_module.voice_response_service.respond_to_sensor = original_speak
 
     assert temperature["intent"] == "TEMPERATURE"
     assert temperature["action"]["value"] == 28.5
@@ -134,3 +145,4 @@ def test_smart_voice_direct_sensor_commands_read_dashboard() -> None:
     assert summary["action"]["humidity"] == 75
     assert summary["execution"] == "sensor_read"
     assert requests == ["/dashboard", "/dashboard", "/dashboard"]
+    assert spoken_sensors == ["temperature", "humidity", "summary"]

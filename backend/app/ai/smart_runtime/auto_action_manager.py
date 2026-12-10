@@ -1,4 +1,5 @@
 from .smart_action_manager import SmartAssistant, ActionManager
+from app.ai.tts.service import voice_response_service
 
 DIRECT_INTENTS = {
     "bật quạt": "FAN_ON",
@@ -64,7 +65,7 @@ class AutoActions(ActionManager):
             temperature = sensors.get("temperature")
             humidity = sensors.get("humidity")
 
-            return {
+            action = {
                 "sensor": "temperature_humidity",
                 "temperature": temperature,
                 "humidity": humidity,
@@ -75,6 +76,32 @@ class AutoActions(ActionManager):
                 "temperature_unit": "C",
                 "humidity_unit": "%",
             }
+            voice_response_service.respond_to_sensor("summary")
+            return action
+
+        if intent == "TEMPERATURE":
+            dashboard = self.request("/dashboard")
+            value = dashboard.get("sensors", {}).get("temperature")
+            action = {
+                "sensor": "temperature",
+                "value": value,
+                "available": value is not None,
+                "unit": "C",
+            }
+            voice_response_service.respond_to_sensor("temperature")
+            return action
+
+        if intent == "HUMIDITY":
+            dashboard = self.request("/dashboard")
+            value = dashboard.get("sensors", {}).get("humidity")
+            action = {
+                "sensor": "humidity",
+                "value": value,
+                "available": value is not None,
+                "unit": "%",
+            }
+            voice_response_service.respond_to_sensor("humidity")
+            return action
 
         if intent in {
             "FAN_LEVEL_1",
